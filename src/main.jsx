@@ -1,3 +1,7 @@
+import { Builder, Library } from "./forge"
+import { Kit, Look, defaults, useLook, snapshot, file, tone } from "./tools"
+import { Community } from "./cloud"
+import { Wrench } from "lucide-react"
 import React, { useEffect, useState, useRef } from "react"
 import { createRoot } from "react-dom/client"
 import {
@@ -59,7 +63,7 @@ const sections = [
 const dbname = "old-world-sheets.v1"
 const initial = () => {
   try {
-    const raw = localStorage.getItem(dbname)
+    const raw = window.Sheet ? window.Sheet.read() : localStorage.getItem(dbname)
     if (raw) {
       const data = JSON.parse(raw)
       if (data.heroes?.length && data.heroes.some((h) => h.id === data.active)) return data
@@ -70,6 +74,7 @@ const initial = () => {
 }
 const json = (c) => JSON.stringify({ format: "wfrp-sheet-1", character: c }, null, 2)
 const download = (c) => {
+  if (window.Sheet) return window.Sheet.saveFile(json(c))
   const b = new Blob([json(c)], { type: "application/json" }),
     a = document.createElement("a")
   a.href = URL.createObjectURL(b)
@@ -84,16 +89,79 @@ function App() {
     [failed, fail] = useState(false),
     [tab, show] = useState(0),
     [modal, setModal] = useState(null),
-    [history, record] = useState({}),
+    [history, record] = useState(() => {
+      try {
+        return JSON.parse(localStorage.getItem("wfrp-dice")) || {}
+      } catch {
+        return {}
+      }
+    }),
     [notice, say] = useState("")
   const hero = db.heroes.find((c) => c.id === db.active),
     e = hero.ed,
     p = hero.pages[e],
     hk = hero.id + e
-  const timer = useRef(null)
+  const timer = useRef(null),
+    touch = useRef(null)
+  const [o, setO] = useState(() => {
+    try {
+      return { ...defaults, ...JSON.parse(localStorage.getItem("wfrp-look")) }
+    } catch {
+      return defaults
+    }
+  })
+  const [map, setMap] = useState(null)
+  useLook(o)
   useEffect(() => {
     try {
-      localStorage.setItem(dbname, JSON.stringify(db))
+      localStorage.setItem("wfrp-look", JSON.stringify(o))
+    } catch {}
+  }, [o])
+  useEffect(() => {
+    let active = true
+    setMap(null)
+    file("map" + hk)
+      .then((m) => {
+        if (active) setMap(m)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [hk])
+  useEffect(() => {
+    try {
+      localStorage.setItem("wfrp-dice", JSON.stringify(history))
+    } catch {}
+  }, [history])
+  const latest = useRef(hero)
+  latest.current = hero
+  useEffect(() => {
+    if (!o.backup) return
+    let prior
+    const id = setInterval(() => {
+      if (latest.current !== prior) {
+        prior = latest.current
+        snapshot(prior).catch(() => {})
+      }
+    }, 600000)
+    return () => clearInterval(id)
+  }, [o.backup])
+  useEffect(() => {
+    if (window.Sheet)
+      window.sheetBack = () => {
+        if (modal) setModal(null)
+        else if (tab) show(0)
+        else return false
+        return true
+      }
+  }, [modal, tab])
+
+  useEffect(() => {
+    try {
+      if (window.Sheet) {
+        if (!window.Sheet.store(JSON.stringify(db))) throw Error()
+      } else localStorage.setItem(dbname, JSON.stringify(db))
       fail(false)
     } catch {
       fail(true)
@@ -155,7 +223,7 @@ function App() {
     home()
     toast("Открыт лист · " + eds[ed][1])
   }
-  const ctx = { e, p, patch, open, close },
+  const ctx = { e, p, patch, open, close, hero, add, toast, hk, o, map, setMap, history: history[hk] || [] },
     m = modal?.kind
   return (
     <>
@@ -201,6 +269,9 @@ function App() {
               <Die size={22} />
               <span>Бросить кубики</span>
             </button>
+            <IconBtn title="Инструменты" onClick={() => open("kit")}>
+              <Wrench size={20} />
+            </IconBtn>
             <IconBtn title="Настройки" onClick={() => open("settings")}>
               <Settings size={23} />
             </IconBtn>
@@ -208,7 +279,7 @@ function App() {
         </header>
         {failed && (
           <div className="error">
-            Не удалось сохранить данные в браузере.{" "}
+            Не удалось сохранить данные на устройстве.{" "}
             <button onClick={() => download(hero)}>Скачать копию героя</button>
           </div>
         )}
@@ -251,7 +322,7 @@ function App() {
                 </button>
                 <span className="sep" />
                 <button
-                  onClick={() => open("edit")}
+                  onClick={() => open("kit", "Развитие")}
                   title={"Опыт — доступно " + p.xp + ", потрачено " + p.spent}
                 >
                   <Sparkles />
@@ -265,31 +336,59 @@ function App() {
         </div>
         <nav>
           <div className="wrap tabs" role="navigation" aria-label="Разделы листа">
-            {sections.map(([t, Icon], i) => (
-              <button
-                type="button"
-                aria-current={tab === i ? "page" : undefined}
-                className={tab === i ? "current" : ""}
-                key={t}
-                onClick={(ev) => {
-                  show(i)
-                  if (innerWidth < 900)
-                    ev.currentTarget.scrollIntoView({
-                      block: "nearest",
-                      inline: "center",
-                      behavior: "smooth",
-                    })
-                }}
-              >
-                <Icon size={20} />
-                {t}
-              </button>
-            ))}
+            {o.tabs.map((i) => {
+              const [t, Icon] = sections[i]
+              return (
+                <button
+                  type="button"
+                  aria-current={tab === i ? "page" : undefined}
+                  className={tab === i ? "current" : ""}
+                  key={t}
+                  onClick={(ev) => {
+                    show(i)
+                    if (innerWidth < 900)
+                      ev.currentTarget.scrollIntoView({
+                        block: "nearest",
+                        inline: "center",
+                        behavior: "smooth",
+                      })
+                  }}
+                >
+                  <Icon size={20} />
+                  {t}
+                </button>
+              )
+            })}
           </div>
         </nav>
-        <main className="wrap" key={tab + hk}>
+        <main
+          className="wrap"
+          key={tab + hk}
+          onTouchStart={(ev) => {
+            touch.current =
+              o.swipe && ev.touches.length === 1 && !ev.target.closest("input,textarea,select")
+                ? ev.touches[0]
+                : null
+          }}
+          onTouchEnd={(ev) => {
+            const a = touch.current,
+              b = ev.changedTouches[0]
+            touch.current = null
+            if (!a || Math.abs(a.clientY - b.clientY) > 45 || Math.abs(a.clientX - b.clientX) < 85) return
+            document
+              .querySelectorAll(".tabs button")
+              [o.tabs.indexOf(tab) + (a.clientX > b.clientX ? 1 : -1)]?.click()
+          }}
+        >
           {tab === 0 ? (
-            <Overview {...ctx} />
+            <>
+              <Overview {...ctx} />
+              {o.merge && (
+                <div className="blockspace">
+                  <Skills {...ctx} />
+                </div>
+              )}
+            </>
           ) : tab === 1 ? (
             <Skills {...ctx} />
           ) : tab === 2 ? (
@@ -310,10 +409,10 @@ function App() {
         <footer className="wrap">
           <span>
             <CheckCheck size={16} />
-            {failed ? "Изменения не сохранены" : "Сохранено в браузере"}
+            {failed ? "Изменения не сохранены" : "Сохранено на устройстве"}
           </span>
           <i className="rule" />
-          {location.protocol !== "file:" && (
+          {!window.Sheet && location.protocol !== "file:" && (
             <a href="./WFRP.html" download="WFRP.html">
               Скачать приложение
             </a>
@@ -360,7 +459,10 @@ function App() {
               </div>
             ))}
           </div>
-          <button className="btn primary full" onClick={() => open("create")}>
+          <button className="btn primary full" onClick={() => open("builder")}>
+            Конструктор героя
+          </button>
+          <button className="btn ghost full blockspace" onClick={() => open("create")}>
             <Plus size={18} />
             Создать персонажа
           </button>
@@ -371,7 +473,7 @@ function App() {
       )}
       {m === "delete" && (
         <Modal title="Удалить персонажа?" close={close}>
-          <p>«{modal.data.name}» и его листы во всех редакциях будут удалены из этого браузера.</p>
+          <p>«{modal.data.name}» и его листы во всех редакциях будут удалены с этого устройства.</p>
           <div className="actions">
             <button className="btn ghost" onClick={() => open("heroes")}>
               Отмена
@@ -379,6 +481,7 @@ function App() {
             <button
               className="btn primary"
               onClick={() => {
+                if (o.backup) snapshot(modal.data).catch(() => {})
                 const heroes = db.heroes.filter((c) => c.id !== modal.data.id)
                 if (heroes.length) {
                   update({ active: db.active === modal.data.id ? heroes[0].id : db.active, heroes })
@@ -404,8 +507,27 @@ function App() {
           save={saveIdentity}
         />
       )}
+      {m === "builder" && <Builder {...ctx} />}
+      {m === "library" && <Library {...ctx} kind={modal.data} />}
+      {m === "kit" && <Kit {...ctx} start={modal.data} />}
+      {m === "look" && (
+        <Modal title="Настройки листа" close={close} wide>
+          <Look sections={sections} o={o} set={setO} />
+        </Modal>
+      )}
+      {["party", "cloud"].includes(m) && (
+        <Community
+          {...ctx}
+          kind={m}
+          receiveMap={async (v) => {
+            await file("map" + hk, v)
+            setMap(v)
+          }}
+        />
+      )}
       {m === "settings" && (
         <SettingsPanel
+          open={open}
           e={e}
           close={close}
           change={change}
@@ -413,7 +535,7 @@ function App() {
           download={() => download(hero)}
           print={() => {
             close()
-            setTimeout(() => window.print(), 120)
+            setTimeout(() => (window.Sheet ? window.Sheet.printPage() : window.print()), 120)
           }}
         />
       )}
@@ -445,9 +567,22 @@ function App() {
         <Dice
           e={e}
           close={close}
-          check={modal.data}
+          check={
+            modal.data && {
+              ...modal.data,
+              mod:
+                modal.data.mod ??
+                (o.auto && o.effects
+                  ? (p.effects || []).reduce((a, v) => a + (v.on && v.kind === "bonus" ? v.value : 0), 0)
+                  : 0),
+            }
+          }
           history={history[hk] || []}
-          log={(result) => record({ ...history, [hk]: [result, ...(history[hk] || [])].slice(0, 8) })}
+          log={(result) => {
+            if (o.sound) tone(o)
+            if (o.vibrate) navigator.vibrate?.(40)
+            record({ ...history, [hk]: [result, ...(history[hk] || [])].slice(0, 40) })
+          }}
         />
       )}
       {m === "item" && <ItemForm {...ctx} info={modal.data} />}

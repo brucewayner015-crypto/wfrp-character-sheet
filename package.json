@@ -1,6 +1,6 @@
 {
   "name": "old-world-sheets",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Русскоязычный лист персонажа WFRP",
   "scripts": {
     "build": "node build.cjs",
@@ -17,6 +17,7 @@
     "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/pt-serif": "^5.3.1",
     "esbuild": "^0.28.2",
+    "firebase": "^11.10.0",
     "lucide-react": "^1.91.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

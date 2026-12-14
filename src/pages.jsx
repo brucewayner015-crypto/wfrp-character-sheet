@@ -1,3 +1,4 @@
+import { Session, Equipped } from "./forge"
 import React, { useState } from "react"
 import { Plus, Check, Search, ShieldCheck } from "lucide-react"
 import {
@@ -370,6 +371,7 @@ export function ItemForm({ e, p, patch, close, info }) {
         >
           <div className="form-grid">
             <Field label="Название" full required {...bind("name")} />
+            {!skill && <Field label="Группа" full {...bind("group")} />}
             {skill ? (
               <>
                 <Field
@@ -413,16 +415,67 @@ export function ItemForm({ e, p, patch, close, info }) {
     </Modal>
   )
 }
-export function Items({ kind, p, open }) {
+export function Items({ kind, p, open, patch, e, o }) {
+  const [q, setQ] = useState(""),
+    [group, groupSet] = useState("")
   const meta = itemTypes[kind],
-    list = p[kind]
+    groups = [...new Set(p[kind].map((v) => v.group).filter(Boolean))],
+    list = p[kind].filter(
+      (v) =>
+        !o.groups ||
+        ((!group || v.group === group) && [v.name, v.note].join(" ").toLowerCase().includes(q.toLowerCase())),
+    )
   return (
     <Panel title={meta[0]} tools={addBtn(() => open("item", { kind }))}>
+      {kind !== "weapons" && (
+        <button className="btn ghost full tools-nav" onClick={() => open("library", kind)}>
+          {kind === "spells"
+            ? "Открыть книгу магии"
+            : kind === "gear"
+              ? "Каталог вещей"
+              : "Справочник талантов"}
+        </button>
+      )}
+      {o.groups && p[kind].length > 0 && (
+        <div className="form-grid blockspace">
+          <Field label="Поиск по листу" type="search" value={q} onChange={setQ} />
+          <Field
+            label="Группа"
+            choices={[["", "Все"], ...groups.map((g) => [g, g])]}
+            value={group}
+            onChange={groupSet}
+          />
+        </div>
+      )}
       {list.map((r) => (
         <div key={r.id} className="row item-row">
           <div>
             <b>{r.name}</b>
             {r.note && <small>{r.note}</small>}
+            {kind === "spells" && (
+              <div className="wrap-buttons">
+                <button
+                  className="under"
+                  onClick={() =>
+                    patch({ spells: list.map((x) => (x === r ? { ...x, ready: !x.ready } : x)) })
+                  }
+                >
+                  {r.ready ? "★ Подготовлено" : "Подготовить"}
+                </button>
+                <button
+                  className="under"
+                  onClick={() => {
+                    const val = stat(
+                      p,
+                      e === "ow" ? "Re" : r.group === "Молитвы" ? "Fel" : e === "3" ? "Int" : "WP",
+                    )
+                    open("dice", { name: r.name, target: e === "ow" ? 3 : val, count: val })
+                  }}
+                >
+                  Проверка
+                </button>
+              </div>
+            )}
           </div>
           {r.value && (
             <span>
@@ -453,7 +506,14 @@ export function Gear(ctx) {
   return (
     <div className="columns">
       <Items kind="gear" {...ctx} />
-      <Panel title="Кошелёк">
+      <Panel
+        title="Кошелёк"
+        tools={
+          <button className="add-link" onClick={() => ctx.open("kit", "Калькулятор")}>
+            Расчёт
+          </button>
+        }
+      >
         {["Золото", "Серебро", "Медь"].map((l, i) => (
           <div className="row" key={i}>
             <label htmlFor={"coin" + i}>{l}</label>
@@ -474,6 +534,7 @@ export function Gear(ctx) {
           </div>
         ))}
       </Panel>
+      {ctx.o.gear && <Equipped {...ctx} />}
       <Note name="Имущество и нагрузка" {...ctx} />
     </div>
   )
@@ -482,6 +543,7 @@ export function Battle(ctx) {
   const { p, patch, e } = ctx
   return (
     <div className="columns">
+      <Session {...ctx} />
       <Items kind="weapons" {...ctx} />
       <Conditions {...ctx} />
       {["1", "2", "4", "5"].includes(e) && (
@@ -505,23 +567,90 @@ export function Battle(ctx) {
     </div>
   )
 }
-export function Note({ p, patch, name }) {
+export function Note({ p, patch, name, o }) {
+  const ref = React.useRef(null),
+    [preview, display] = useState(false)
+  const format = (marker) => {
+    const el = ref.current,
+      start = el.selectionStart,
+      end = el.selectionEnd
+    const middle = el.value.slice(start, end) || "текст"
+    if (el.value.length + 2 * marker.length + 5 > 20000) return
+    patch({
+      notes: {
+        ...p.notes,
+        [name]: el.value.slice(0, start) + marker + middle + marker + el.value.slice(end),
+      },
+    })
+    requestAnimationFrame(() => {
+      el.focus()
+      el.setSelectionRange(start + marker.length, start + marker.length + middle.length)
+    })
+  }
   return (
     <Panel title={name} cls="notes">
-      <textarea
-        aria-label={name}
-        value={p.notes[name] || ""}
-        maxLength={20000}
-        onChange={(ev) => patch({ notes: { ...p.notes, [name]: ev.target.value } })}
-        placeholder="Сделать запись…"
-      />
+      {o.rich && (
+        <div className="wrap-buttons tools-nav">
+          {!preview && (
+            <>
+              <button className="icon-btn" onClick={() => format("**")}>
+                <b>Ж</b>
+              </button>
+              <button className="icon-btn" onClick={() => format("__")}>
+                <i>К</i>
+              </button>
+              <button className="icon-btn" onClick={() => format("==")}>
+                ✦
+              </button>
+            </>
+          )}
+          <button className="add-link" onClick={() => display(!preview)}>
+            {preview ? "Изменить" : "Читать"}
+          </button>
+        </div>
+      )}
+      {preview && o.rich ? (
+        <div className="logbook">
+          {(p.notes[name] || "Пока пусто")
+            .split(/(\*\*.+?\*\*|__.+?__|==.+?==)/g)
+            .map((text, i) =>
+              i % 2
+                ? React.createElement(
+                    text[0] === "*" ? "b" : text[0] === "_" ? "i" : "mark",
+                    { key: i },
+                    text.slice(2, -2),
+                  )
+                : text,
+            )}
+        </div>
+      ) : (
+        <textarea
+          ref={ref}
+          aria-label={name}
+          value={p.notes[name] || ""}
+          maxLength={20000}
+          onChange={(ev) => patch({ notes: { ...p.notes, [name]: ev.target.value } })}
+          placeholder="Сделать запись…"
+        />
+      )}
     </Panel>
   )
 }
 export function Notes(ctx) {
   return (
     <div className="notes-grid">
-      {["Дневник", "Биография", ...extraNotes[ctx.e]].map((n) => (
+      <button
+        className="btn ghost span"
+        onClick={() => {
+          const k = prompt("Название раздела")?.trim().slice(0, 60)
+          if (k && !(k in ctx.p.notes)) ctx.patch({ notes: { ...ctx.p.notes, [k]: "" } })
+        }}
+      >
+        + Новый раздел
+      </button>
+      {[
+        ...new Set(["Дневник", "Биография", "Развитие", ...extraNotes[ctx.e], ...Object.keys(ctx.p.notes)]),
+      ].map((n) => (
         <Note name={n} key={n} {...ctx} />
       ))}
     </div>

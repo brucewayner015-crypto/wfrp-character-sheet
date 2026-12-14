@@ -290,7 +290,7 @@ export function readCharacter(str) {
     for (const k of ["skills", "gear", "talents", "weapons", "spells", "afflict"]) {
       check(Array.isArray(p[k]) && p[k].length < 2000)
       for (const a of p[k]) {
-        check(string(a.name) && string(a.id))
+        check(string(a.name) && string(a.id) && (a.group === undefined || string(a.group)))
         if (k === "skills")
           check(
             keys(e).includes(a.key) &&
@@ -301,6 +301,26 @@ export function readCharacter(str) {
         else if (k === "afflict") check(n(a.value))
         else check(string(a.note) && string(a.value))
       }
+    }
+    if (p.favorites !== undefined) check(Array.isArray(p.favorites) && p.favorites.every((v) => string(v)))
+    if (p.effects !== undefined)
+      check(
+        Array.isArray(p.effects) &&
+          p.effects.every(
+            (v) =>
+              string(v.name) &&
+              string(v.id) &&
+              n(v.left) &&
+              n(v.cap) &&
+              Number.isSafeInteger(v.value) &&
+              typeof v.on === "boolean",
+          ),
+      )
+    if (p.round !== undefined) check(n(p.round))
+    if (p.previous !== undefined) check(n(p.previous))
+    for (const v of p.gear) {
+      if (v.slot !== undefined) check(string(v.slot))
+      if (v.weight !== undefined) check(n(v.weight))
     }
     check(
       p.notes &&

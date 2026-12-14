@@ -12,21 +12,23 @@ const random = (sides) => {
 export function Dice({ e, close, check, history, log }) {
   const context = check || {}
   const [kind, pick] = useState(
-    check
-      ? e === "3"
-        ? "symbols"
-        : e === "ow"
-          ? "pool"
-          : "test"
-      : e === "3"
-        ? "symbols"
-        : e === "ow"
-          ? "pool"
-          : "free",
+    context.free
+      ? "free"
+      : check
+        ? e === "3"
+          ? "symbols"
+          : e === "ow"
+            ? "pool"
+            : "test"
+        : e === "3"
+          ? "symbols"
+          : e === "ow"
+            ? "pool"
+            : "free",
   )
-  const [sides, setSides] = useState("100"),
+  const [sides, setSides] = useState(context.sides || "100"),
     [amount, setAmount] = useState(1),
-    [mod, setMod] = useState(0),
+    [mod, setMod] = useState(context.mod || 0),
     [goal, setGoal] = useState(context.target ?? 40)
   const [count, setCount] = useState(context.count || 3),
     [threshold, setThreshold] = useState(context.target ?? 3),
@@ -197,7 +199,7 @@ export function Dice({ e, close, check, history, log }) {
           <h3>
             <History size={17} /> История бросков
           </h3>
-          {history.slice(0, 8).map((x) => (
+          {history.slice(0, 40).map((x) => (
             <div className="row history" key={x.id}>
               <span>
                 {x.title}
