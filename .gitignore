@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.npm-cache/
+offline-test.html
+test-fail.png

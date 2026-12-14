@@ -1,0 +1,591 @@
+import React, { useState } from "react"
+import { Plus, Check, Search, ShieldCheck } from "lucide-react"
+import {
+  attrs,
+  keys,
+  stat,
+  uid,
+  num,
+  skillValue,
+  resources,
+  conditions,
+  itemTypes,
+  extraNotes,
+  isPct,
+} from "./data"
+import { Die, Field, Modal, Step, Panel, Gold, IconBtn, Actions } from "./ui"
+const addBtn = (open, txt = "Добавить") => (
+  <button type="button" className="add-link" onClick={open}>
+    <Plus size={16} />
+    {txt}
+  </button>
+)
+export function Overview(ctx) {
+  const { e, p, patch, open } = ctx,
+    ks = keys(e),
+    dmg = e === "3" || e === "ow",
+    wounds = dmg ? "Получено ран" : "Раны"
+  const rows = resources[e]
+  const change = (k, v) => patch({ res: { ...p.res, [k]: v } })
+  return (
+    <div className="columns">
+      <Panel
+        title="Характеристики"
+        cls="stats-panel"
+        tools={<IconBtn title="Изменить характеристики" onClick={() => open("stats")} />}
+      >
+        <div className={"stat-grid ed" + e}>
+          {ks.map((k) => (
+            <button
+              type="button"
+              className="stat"
+              key={k}
+              onClick={() =>
+                isPct(e, k) || dmg
+                  ? open("dice", {
+                      target: e === "ow" ? 3 : stat(p, k),
+                      name: attrs[k][0],
+                      count: stat(p, k),
+                    })
+                  : open("stats")
+              }
+              title={attrs[k][0] + " (" + k + ") · " + (isPct(e, k) || dmg ? "Проверка" : "Изменить")}
+            >
+              <span className="abbr">{k}</span>
+              <span className="hover-die">
+                <Die size={16} />
+              </span>
+              <Gold id={attrs[k][1]} size={46} />
+              <strong>{stat(p, k)}</strong>
+              <span className="attr-label">{attrs[k][0]}</span>
+            </button>
+          ))}
+        </div>
+      </Panel>
+      <Panel
+        title="Ресурсы"
+        cls="resources"
+        tools={<IconBtn title="Изменить ресурсы" onClick={() => open("resources")} />}
+      >
+        <div className="res-list">
+          <div className="health">
+            <div className="resource-row">
+              <Gold id={10} />
+              <span>{wounds}</span>
+              <Step
+                label={wounds}
+                value={p.hp}
+                max={dmg ? 9999 : p.max}
+                display={
+                  <button className="hp-text" onClick={() => open("resources")}>
+                    {p.hp} <small>/ {p.max}</small>
+                  </button>
+                }
+                onChange={(hp) => patch({ hp })}
+              />
+            </div>
+            <div
+              role="meter"
+              aria-label="Раны"
+              aria-valuenow={p.hp}
+              aria-valuemax={Math.max(p.hp, p.max)}
+              className="hp-bar"
+            >
+              <div style={{ width: Math.min(100, (p.hp / (p.max || 1)) * 100) + "%" }} />
+              <i style={{ "--ticks": Math.min(40, p.max || 1) }} />
+            </div>
+          </div>
+          {rows.map(([k, g]) => (
+            <div key={k} className="resource-row">
+              <Gold id={g} size={31} />
+              <span>{k}</span>
+              <Step value={p.res[k]} label={k} onChange={(v) => change(k, v)} />
+            </div>
+          ))}
+        </div>
+      </Panel>
+      <Movement {...ctx} />
+      <Conditions {...ctx} />
+      {e === "5" && <Tracker {...ctx} />}
+    </div>
+  )
+}
+function Tracker({ p, patch }) {
+  return (
+    <Panel title="Развитие карьеры" cls="span">
+      <div className="tracker">
+        {[2, 3, 4].map((t) => (
+          <div key={t}>
+            <b>Ступень {t}</b>
+            <div>
+              {Array.from({ length: 10 }, (_, i) => t * 10 + i).map((i) => (
+                <button
+                  type="button"
+                  key={i}
+                  aria-label={"Ступень " + t + ", отметка " + ((i % 10) + 1)}
+                  aria-pressed={p.tracker.includes(i)}
+                  onClick={() =>
+                    patch({
+                      tracker: p.tracker.includes(i) ? p.tracker.filter((v) => v !== i) : [...p.tracker, i],
+                    })
+                  }
+                >
+                  {p.tracker.includes(i) && <Check size={15} />}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  )
+}
+function Movement({ p, e, open }) {
+  let m = p.extra["Движение"] ?? stat(p, "M"),
+    fields = Object.entries(p.extra)
+  if (["4", "5", "2"].includes(e)) fields.splice(1, 0, ["Шаг", m * 2], ["Бег", m * (e === "2" ? 6 : 4)])
+  if (e === "2")
+    fields.push(["Бонус силы", Math.floor(stat(p, "S") / 10)], ["Бонус вын.", Math.floor(stat(p, "T") / 10)])
+  if (e === "ow") fields.push(["Стойкость", stat(p, "T") + p.res["Броня"]])
+  return (
+    <Panel
+      title="Дополнительные показатели"
+      cls="movement"
+      tools={<IconBtn title="Изменить показатели" onClick={() => open("extra")} />}
+    >
+      <div className="minor-grid">
+        {fields.map(([k, v]) => (
+          <button
+            type="button"
+            key={k}
+            onClick={() =>
+              open(
+                k === "Шаг" || k === "Бег"
+                  ? e === "1"
+                    ? "stats"
+                    : "extra"
+                  : k === "Стойкость"
+                    ? "resources"
+                    : k.startsWith("Бонус")
+                      ? "stats"
+                      : "extra",
+              )
+            }
+          >
+            <span>{k}</span>
+            <strong>{v}</strong>
+          </button>
+        ))}
+      </div>
+    </Panel>
+  )
+}
+function Conditions({ p, patch, open }) {
+  return (
+    <Panel
+      title="Состояния"
+      tools={
+        <IconBtn title="Добавить состояние" onClick={() => open("condition")}>
+          <Plus size={21} />
+        </IconBtn>
+      }
+    >
+      {!p.afflict.length ? (
+        <div className="healthy">
+          <ShieldCheck size={22} />
+          Нет активных состояний
+        </div>
+      ) : (
+        p.afflict.map((s) => (
+          <div key={s.id} className="row">
+            <span>{s.name}</span>
+            <Step
+              label={s.name}
+              value={s.value}
+              onChange={(value) =>
+                patch({
+                  afflict: p.afflict
+                    .map((a) => (a.id === s.id ? { ...a, value } : a))
+                    .filter((a) => a.value > 0),
+                })
+              }
+            />
+          </div>
+        ))
+      )}
+    </Panel>
+  )
+}
+export function ConditionForm({ p, patch, close }) {
+  const [v, set] = useState("")
+  const add = (name) => {
+    if (!name.trim()) return
+    const x = name.trim(),
+      existing = p.afflict.find((a) => a.name === x)
+    patch({
+      afflict: existing
+        ? p.afflict.map((a) => (a === existing ? { ...a, value: a.value + 1 } : a))
+        : [...p.afflict, { name: x, id: uid(), value: 1 }],
+    })
+    close()
+  }
+  return (
+    <Modal title="Добавить состояние" close={close}>
+      <div className="wrap-buttons">
+        {conditions.map((c) => (
+          <button type="button" className="btn ghost" key={c} onClick={() => add(c)}>
+            {c}
+          </button>
+        ))}
+      </div>
+      <hr />
+      <form
+        onSubmit={(ev) => {
+          ev.preventDefault()
+          add(v)
+        }}
+      >
+        <Field label="Своё состояние" value={v} onChange={set} required />
+        <Actions close={close} submit="Добавить" disabled={!v.trim()} />
+      </form>
+    </Modal>
+  )
+}
+export function Skills({ e, p, open }) {
+  const [q, set] = useState("")
+  const skills = p.skills.filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const ow = e === "ow"
+  return (
+    <Panel title="Навыки" tools={addBtn(() => open("item", { kind: "skills" }))}>
+      <div className="skill-top">
+        <label className="search">
+          <Search size={17} />
+          <input
+            aria-label="Поиск навыка"
+            placeholder="Найти навык"
+            type="search"
+            value={q}
+            onChange={(ev) => set(ev.target.value)}
+          />
+        </label>
+        <span className="hint">
+          {ow
+            ? "Характеристика задаёт число d10, навык — порог успеха."
+            : e === "3"
+              ? "В строке указаны характеристика и уровень обучения."
+              : e === "2"
+                ? "Для неизученных базовых навыков берётся половина характеристики."
+                : "Выберите навык для проверки. Итог равен характеристике с учётом роста навыка."}
+        </span>
+      </div>
+      <div className="skill-grid">
+        {skills.map((s) => (
+          <div key={s.id} className="row skill">
+            <button
+              className="skill-roll"
+              onClick={() =>
+                open("dice", {
+                  name: s.name,
+                  target: skillValue(p, e, s),
+                  count: stat(p, s.key),
+                  rank: s.rank,
+                })
+              }
+            >
+              <span>
+                {s.name}
+                <small>
+                  {attrs[s.key][0]} {stat(p, s.key)}{" "}
+                  {e === "2" && !s.trained
+                    ? " · не изучен"
+                    : ow
+                      ? "d10"
+                      : e === "3"
+                        ? " · обучение " + s.rank
+                        : " " + (s.rank < 0 ? "−" : "+") + " " + Math.abs(s.rank)}
+                </small>
+              </span>
+              <b>{skillValue(p, e, s)}</b>
+              <Die />
+            </button>
+            <IconBtn
+              title={"Изменить навык «" + s.name + "»"}
+              onClick={() => open("item", { kind: "skills", record: s })}
+            />
+          </div>
+        ))}
+      </div>
+      {!skills.length && <p className="empty">{q ? "Совпадений нет" : "Добавьте первый навык"}</p>}
+    </Panel>
+  )
+}
+export function ItemForm({ e, p, patch, close, info }) {
+  const { kind, record } = info,
+    skill = kind === "skills",
+    meta = itemTypes[kind],
+    name = skill ? "Навык" : meta[1]
+  const [v, set] = useState(
+      record || {
+        name: "",
+        ...(skill ? { key: keys(e)[0], rank: e === "ow" ? 2 : 0, trained: true } : { value: "", note: "" }),
+      },
+    ),
+    [removing, warn] = useState(false)
+  const bind = (k) => ({ value: v[k], onChange: (x) => set({ ...v, [k]: x }) })
+  const commit = (list) => {
+    patch({ [kind]: list })
+    close()
+  }
+  return (
+    <Modal title={name} close={close}>
+      {removing ? (
+        <>
+          <p>Удалить «{v.name}» из листа?</p>
+          <div className="actions">
+            <button type="button" className="ghost btn" onClick={() => warn(false)}>
+              Отмена
+            </button>
+            <button
+              type="button"
+              className="primary btn"
+              onClick={() => commit(p[kind].filter((x) => x.id !== v.id))}
+            >
+              Удалить
+            </button>
+          </div>
+        </>
+      ) : (
+        <form
+          onSubmit={(ev) => {
+            ev.preventDefault()
+            if (!v.name.trim()) return
+            const item = {
+              ...v,
+              id: v.id || uid(),
+              name: v.name.trim(),
+              ...(skill ? { rank: Number(v.rank) } : {}),
+            }
+            commit(record ? p[kind].map((x) => (x.id === item.id ? item : x)) : [item, ...p[kind]])
+          }}
+        >
+          <div className="form-grid">
+            <Field label="Название" full required {...bind("name")} />
+            {skill ? (
+              <>
+                <Field
+                  label="Характеристика"
+                  choices={keys(e).map((k) => [k, attrs[k][0]])}
+                  {...bind("key")}
+                />
+                <Field
+                  label={e === "ow" ? "Порог успеха" : e === "3" ? "Обучение" : "Рост / поправка"}
+                  number
+                  min={["ow", "3"].includes(e) ? 0 : -999}
+                  max={e === "ow" ? 10 : 999}
+                  {...bind("rank")}
+                />
+                {e === "2" && (
+                  <label className="span">
+                    <input
+                      type="checkbox"
+                      checked={v.trained}
+                      onChange={(ev) => set({ ...v, trained: ev.target.checked })}
+                    />{" "}
+                    Навык изучен
+                  </label>
+                )}
+              </>
+            ) : (
+              <>
+                <Field label={meta[2]} full {...bind("value")} />
+                <Field label={meta[3]} multi full {...bind("note")} />
+              </>
+            )}
+          </div>
+          <Actions
+            close={close}
+            disabled={!v.name.trim()}
+            remove={record ? () => warn(true) : null}
+            submit={record ? "Сохранить" : "Добавить"}
+          />
+        </form>
+      )}
+    </Modal>
+  )
+}
+export function Items({ kind, p, open }) {
+  const meta = itemTypes[kind],
+    list = p[kind]
+  return (
+    <Panel title={meta[0]} tools={addBtn(() => open("item", { kind }))}>
+      {list.map((r) => (
+        <div key={r.id} className="row item-row">
+          <div>
+            <b>{r.name}</b>
+            {r.note && <small>{r.note}</small>}
+          </div>
+          {r.value && (
+            <span>
+              {meta[2]} <b>{r.value}</b>
+            </span>
+          )}
+          <IconBtn title={"Изменить «" + r.name + "»"} onClick={() => open("item", { kind, record: r })} />
+        </div>
+      ))}
+      {!list.length && (
+        <button type="button" className="empty" onClick={() => open("item", { kind })}>
+          <Plus />{" "}
+          {
+            {
+              spells: "Записать заклинание или молитву",
+              talents: "Добавить талант",
+              weapons: "Добавить оружие",
+              gear: "Записать предмет",
+            }[kind]
+          }
+        </button>
+      )}
+    </Panel>
+  )
+}
+export function Gear(ctx) {
+  const { p, patch } = ctx
+  return (
+    <div className="columns">
+      <Items kind="gear" {...ctx} />
+      <Panel title="Кошелёк">
+        {["Золото", "Серебро", "Медь"].map((l, i) => (
+          <div className="row" key={i}>
+            <label htmlFor={"coin" + i}>{l}</label>
+            <input
+              id={"coin" + i}
+              className="coin"
+              key={p.money[i]}
+              type="number"
+              defaultValue={p.money[i]}
+              min="0"
+              max="999999"
+              onBlur={(ev) => {
+                const n = num(ev.target.value, 0, 999999)
+                ev.target.value = n
+                patch({ money: p.money.map((v, j) => (j === i ? n : v)) })
+              }}
+            />
+          </div>
+        ))}
+      </Panel>
+      <Note name="Имущество и нагрузка" {...ctx} />
+    </div>
+  )
+}
+export function Battle(ctx) {
+  const { p, patch, e } = ctx
+  return (
+    <div className="columns">
+      <Items kind="weapons" {...ctx} />
+      <Conditions {...ctx} />
+      {["1", "2", "4", "5"].includes(e) && (
+        <Panel title="Броня">
+          <div className="armor-grid">
+            {["Голова", "Левая рука", "Правая рука", "Торс", "Левая нога", "Правая нога"].map((l, i) => (
+              <div className="row" key={l}>
+                <span>{l}</span>
+                <Step
+                  value={p.armor[i]}
+                  label={l}
+                  onChange={(value) => patch({ armor: p.armor.map((v, j) => (j === i ? value : v)) })}
+                />
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
+      <Movement {...ctx} />
+      <Note name="Боевые заметки" {...ctx} />
+    </div>
+  )
+}
+export function Note({ p, patch, name }) {
+  return (
+    <Panel title={name} cls="notes">
+      <textarea
+        aria-label={name}
+        value={p.notes[name] || ""}
+        maxLength={20000}
+        onChange={(ev) => patch({ notes: { ...p.notes, [name]: ev.target.value } })}
+        placeholder="Сделать запись…"
+      />
+    </Panel>
+  )
+}
+export function Notes(ctx) {
+  return (
+    <div className="notes-grid">
+      {["Дневник", "Биография", ...extraNotes[ctx.e]].map((n) => (
+        <Note name={n} key={n} {...ctx} />
+      ))}
+    </div>
+  )
+}
+export function Printable({ hero: h, e, p }) {
+  return (
+    <article className="print">
+      <h1>{h.name}</h1>
+      <p>
+        {e === "ow" ? "The Old World" : "WFRP " + e + "e"} ·{" "}
+        {[h.species, p.career, p.status, p.group, p.origin, h.age, h.place].filter(Boolean).join(" · ")}
+      </p>
+      <p>{h.appearance}</p>
+      <p>
+        Уровень {p.level} · Доступный опыт {p.xp} · Потрачено {p.spent}{" "}
+        {e === "5" && " · Отметки карьеры " + p.tracker.length}
+      </p>
+      <h2>Характеристики</h2>
+      <p>
+        {keys(e)
+          .map((k) => attrs[k][0] + " " + stat(p, k))
+          .join("  ·  ")}
+      </p>
+      <h2>Ресурсы</h2>
+      <p>
+        Раны {p.hp} / {p.max} ·{" "}
+        {Object.entries({ ...p.res, ...p.extra })
+          .map(([k, v]) => k + " " + v)
+          .join("  ·  ")}
+      </p>
+      <p>{p.afflict.map((a) => a.name + " × " + a.value).join(" · ")}</p>
+      {["1", "2", "4", "5"].includes(e) && (
+        <p>Броня (голова, левая и правая руки, торс, левая и правая ноги) — {p.armor.join(" · ")}</p>
+      )}
+      <p>
+        Золото {p.money[0]} · Серебро {p.money[1]} · Медь {p.money[2]}
+      </p>
+      <h2>Навыки</h2>
+      <p>
+        {p.skills
+          .map((s) => s.name + " " + skillValue(p, e, s) + (e === "3" ? " / " + s.rank : ""))
+          .join("  ·  ")}
+      </p>
+      {Object.keys(itemTypes).map((k) =>
+        p[k].length ? (
+          <React.Fragment key={k}>
+            <h2>{itemTypes[k][0]}</h2>
+            {p[k].map((a) => (
+              <p key={a.id}>
+                {a.name} {a.value} {a.note}
+              </p>
+            ))}
+          </React.Fragment>
+        ) : null,
+      )}
+      {Object.entries(p.notes).map(([k, v]) =>
+        v ? (
+          <React.Fragment key={k}>
+            <h2>{k}</h2>
+            <p>{v}</p>
+          </React.Fragment>
+        ) : null,
+      )}
+    </article>
+  )
+}

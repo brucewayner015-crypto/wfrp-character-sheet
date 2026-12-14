@@ -1,0 +1,29 @@
+{
+  "name": "old-world-sheets",
+  "version": "1.0.0",
+  "description": "Русскоязычный лист персонажа WFRP",
+  "scripts": {
+    "build": "node build.cjs",
+    "start": "node serve.cjs",
+    "test": "node tests.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource-variable/golos-text": "^5.3.1",
+    "@fontsource-variable/literata": "^5.3.1",
+    "@fontsource/alegreya": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/pt-serif": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "private": true,
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3"
+  }
+}
