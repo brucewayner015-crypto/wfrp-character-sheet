@@ -1,5 +1,17 @@
+import { installedSite, offline } from "./offline"
 import React, { useEffect, useRef, useState } from "react"
-import { X, Plus, Minus, Pencil, UserRound, Check, Trash2, Upload, Camera, ScrollText } from "lucide-react"
+import {
+  X,
+  Plus,
+  Minus,
+  Pencil,
+  UserRound,
+  Check,
+  Trash2,
+  Upload,
+  Camera,
+  ScrollText,
+} from "lucide-react"
 import { num, eds, order, attrs, keys, stat, readCharacter } from "./data"
 export const Gold = ({ id, size = 34 }) => {
   const x = [167, 473, 781, 1092][id % 4],
@@ -11,7 +23,8 @@ export const Gold = ({ id, size = 34 }) => {
       style={{
         width: size,
         height: size,
-        backgroundPosition: ((x - 149) / 956) * 100 + "% " + ((y - 149) / 956) * 100 + "%",
+        backgroundPosition:
+          ((x - 149) / 956) * 100 + "% " + ((y - 149) / 956) * 100 + "%",
       }}
     />
   )
@@ -46,7 +59,13 @@ export function Portrait({ value }) {
 }
 export function IconBtn({ title, children, ...rest }) {
   return (
-    <button className="icon-btn" type="button" aria-label={title} title={title} {...rest}>
+    <button
+      className="icon-btn"
+      type="button"
+      aria-label={title}
+      title={title}
+      {...rest}
+    >
       {children || <Pencil size={17} />}
     </button>
   )
@@ -147,7 +166,13 @@ export function Field({
       <span>{label}</span>
       <Component
         {...(number
-          ? { type: "number", inputMode: "numeric", min: 0, max: 999999, required: true }
+          ? {
+              type: "number",
+              inputMode: "numeric",
+              min: 0,
+              max: 999999,
+              required: true,
+            }
           : { maxLength: multi ? 20000 : 85 })}
         {...props}
         value={value ?? ""}
@@ -181,12 +206,18 @@ export function Actions({ close, submit = "Сохранить", remove, disabled
     </div>
   )
 }
-export const editionChoices = order.map((e) => [e, e === "ow" ? eds[e][0] : "WFRP · " + eds[e][0]])
+export const editionChoices = order.map((e) => [
+  e,
+  e === "ow" ? eds[e][0] : "WFRP · " + eds[e][0],
+])
 export function Identity({ hero, close, save, create }) {
   const [form, set] = useState({ ...hero, ...hero.pages[hero.ed] }),
     [error, err] = useState(""),
     [busy, wait] = useState(false)
-  const bind = (key) => ({ value: form[key], onChange: (v) => set((f) => ({ ...f, [key]: v })) })
+  const bind = (key) => ({
+    value: form[key],
+    onChange: (v) => set((f) => ({ ...f, [key]: v })),
+  })
   async function choose(ev) {
     const file = ev.target.files?.[0]
     ev.target.value = ""
@@ -194,7 +225,8 @@ export function Identity({ hero, close, save, create }) {
     wait(true)
     err("")
     try {
-      if (file.size > 15e6 || !/^image\/(webp|png|jpeg|gif)$/i.test(file.type)) throw Error()
+      if (file.size > 15e6 || !/^image\/(webp|png|jpeg|gif)$/i.test(file.type))
+        throw Error()
       const pic = await createImageBitmap(file),
         ratio = 512 / Math.min(pic.width, pic.height)
       const canvas = document.createElement("canvas")
@@ -226,7 +258,13 @@ export function Identity({ hero, close, save, create }) {
         }}
       >
         <div className="face-options">
-          {["0", "1", "2", "", ...(form.portrait.length > 5 ? [form.portrait] : [])].map((v, i) => (
+          {[
+            "0",
+            "1",
+            "2",
+            "",
+            ...(form.portrait.length > 5 ? [form.portrait] : []),
+          ].map((v, i) => (
             <button
               type="button"
               key={i}
@@ -240,37 +278,77 @@ export function Identity({ hero, close, save, create }) {
           <label title="Загрузить портрет" className="upload">
             <Camera />
             <span>Загрузить</span>
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={choose} />
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={choose}
+            />
           </label>
         </div>
         {error && <p role="alert">{error}</p>}
         <div className="form-grid">
-          <Field label="Имя" required placeholder="Имя героя" maxLength={54} {...bind("name")} />
+          <Field
+            label="Имя"
+            required
+            placeholder="Имя героя"
+            maxLength={54}
+            {...bind("name")}
+          />
           {create ? (
             <Field label="Редакция" choices={editionChoices} {...bind("ed")} />
           ) : (
             <Field label="Родина" {...bind("place")} />
           )}
-          <Field label="Народ" placeholder="Человек, эльф, гном…" list="species" {...bind("species")} />
+          <Field
+            label="Народ"
+            placeholder="Человек, эльф, гном…"
+            list="species"
+            {...bind("species")}
+          />
           <datalist id="species">
-            {["Человек", "Гном", "Халфлинг", "Высший эльф", "Лесной эльф"].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
+            {["Человек", "Гном", "Халфлинг", "Высший эльф", "Лесной эльф"].map(
+              (s) => (
+                <option key={s}>{s}</option>
+              ),
+            )}
           </datalist>
-          <Field label="Карьера" placeholder="Укажите профессию" {...bind("career")} />
+          <Field
+            label="Карьера"
+            placeholder="Укажите профессию"
+            {...bind("career")}
+          />
           <Field
             label={form.ed === "ow" ? "Происхождение" : "Класс"}
             {...bind(form.ed === "ow" ? "origin" : "group")}
           />
-          <Field label="Статус" placeholder="Например, Серебро 3" {...bind("status")} />
-          <Field label="Ступень карьеры" number min={1} max={100} {...bind("level")} />
+          <Field
+            label="Статус"
+            placeholder="Например, Серебро 3"
+            {...bind("status")}
+          />
+          <Field
+            label="Ступень карьеры"
+            number
+            min={1}
+            max={100}
+            {...bind("level")}
+          />
           <Field label="Возраст" {...bind("age")} />
           <Field label="Доступный опыт" number {...bind("xp")} />
           <Field label="Потраченный опыт" number {...bind("spent")} />
           {create && <Field label="Родина" full {...bind("place")} />}
-          <Field label="Внешность и особые приметы" multi full {...bind("appearance")} />
+          <Field
+            label="Внешность и особые приметы"
+            multi
+            full
+            {...bind("appearance")}
+          />
         </div>
-        <Actions close={close} submit={create ? "Создать" : "Сохранить"} disabled={busy} />
+        <Actions
+          close={close}
+          submit={create ? "Создать" : "Сохранить"}
+          disabled={busy}
+        />
       </form>
     </Modal>
   )
@@ -282,7 +360,11 @@ export function StatsEditor({ p, e, save, close }) {
       <form
         onSubmit={(ev) => {
           ev.preventDefault()
-          save(Object.fromEntries(keys(e).map((k) => [k, a[k].map((x) => num(x))])))
+          save(
+            Object.fromEntries(
+              keys(e).map((k) => [k, a[k].map((x) => num(x))]),
+            ),
+          )
         }}
       >
         <div className="edit-stats">
@@ -305,7 +387,12 @@ export function StatsEditor({ p, e, save, close }) {
                   required
                   aria-label={attrs[k][0] + (i ? " рост" : " база")}
                   value={v}
-                  onChange={(ev) => set({ ...a, [k]: a[k].map((x, j) => (j === i ? ev.target.value : x)) })}
+                  onChange={(ev) =>
+                    set({
+                      ...a,
+                      [k]: a[k].map((x, j) => (j === i ? ev.target.value : x)),
+                    })
+                  }
                 />
               ))}
               <strong>{num(a[k][0]) + num(a[k][1])}</strong>
@@ -318,10 +405,16 @@ export function StatsEditor({ p, e, save, close }) {
   )
 }
 export function ResourceEditor({ p, e, close, save, extra = false }) {
-  const [a, set] = useState(extra ? p.extra : { ...p.res, hp: p.hp, max: p.max })
+  const [a, set] = useState(
+    extra ? p.extra : { ...p.res, hp: p.hp, max: p.max },
+  )
   const inc = ["3", "ow"].includes(e)
   const change = (k, v) =>
-    set({ ...a, [k]: v, ...(k === "max" && !inc && +a.hp === +a.max ? { hp: v } : {}) })
+    set({
+      ...a,
+      [k]: v,
+      ...(k === "max" && !inc && +a.hp === +a.max ? { hp: v } : {}),
+    })
   const field = (k, label = k) => (
     <Field
       key={k}
@@ -333,24 +426,41 @@ export function ResourceEditor({ p, e, close, save, extra = false }) {
     />
   )
   return (
-    <Modal title={extra ? "Дополнительные показатели" : "Ресурсы"} close={close}>
+    <Modal
+      title={extra ? "Дополнительные показатели" : "Ресурсы"}
+      close={close}
+    >
       <form
         onSubmit={(ev) => {
           ev.preventDefault()
-          let { hp, max, ...other } = Object.fromEntries(Object.keys(a).map((k) => [k, num(a[k])]))
+          let { hp, max, ...other } = Object.fromEntries(
+            Object.keys(a).map((k) => [k, num(a[k])]),
+          )
           if (extra) return save({ extra: other })
           if (e === "1") max = stat(p, "W")
-          save({ hp: ["3", "ow"].includes(e) ? hp : Math.min(hp, max), max, res: other })
+          save({
+            hp: ["3", "ow"].includes(e) ? hp : Math.min(hp, max),
+            max,
+            res: other,
+          })
         }}
       >
         <div className="form-grid">
           {!extra && (
             <>
-              {field("hp", ["ow", "3"].includes(e) ? "Получено ран" : "Осталось ран")}
+              {field(
+                "hp",
+                ["ow", "3"].includes(e) ? "Получено ран" : "Осталось ран",
+              )}
               {e === "1" ? (
-                <p className="hint">Максимум равен характеристике «Раны» ({stat(p, "W")}).</p>
+                <p className="hint">
+                  Максимум равен характеристике «Раны» ({stat(p, "W")}).
+                </p>
               ) : (
-                field("max", ["ow", "3"].includes(e) ? "Порог ран" : "Максимум ран")
+                field(
+                  "max",
+                  ["ow", "3"].includes(e) ? "Порог ран" : "Максимум ран",
+                )
               )}
             </>
           )}
@@ -375,7 +485,8 @@ export function ResourceEditor({ p, e, close, save, extra = false }) {
         )}
         {!extra && !inc && (
           <p className="hint">
-            Укажите максимум и оставшиеся раны. Для нового героя максимум сразу заполнит и текущее значение.
+            Укажите максимум и оставшиеся раны. Для нового героя максимум сразу
+            заполнит и текущее значение.
           </p>
         )}
         <Actions close={close} />
@@ -384,6 +495,10 @@ export function ResourceEditor({ p, e, close, save, extra = false }) {
   )
 }
 export function SettingsPanel({ e, close, change, download, load, print }) {
+  const [ready, setReady] = useState(null)
+  useEffect(() => {
+    offline.then(setReady)
+  }, [])
   const [choice, set] = useState(e),
     [error, err] = useState("")
   const upload = async (ev) => {
@@ -394,7 +509,9 @@ export function SettingsPanel({ e, close, change, download, load, print }) {
       if (f.size > 5000000) throw Error()
       load(readCharacter(await f.text()))
     } catch {
-      err("Не удалось открыть файл. Выберите сохранённый в этом приложении файл персонажа JSON.")
+      err(
+        "Не удалось открыть файл. Выберите сохранённый в этом приложении файл персонажа JSON.",
+      )
     }
   }
   return (
@@ -402,27 +519,62 @@ export function SettingsPanel({ e, close, change, download, load, print }) {
       <h3>Редакция игры</h3>
       <div className="choice-list">
         {order.map((k) => (
-          <button type="button" key={k} aria-pressed={choice === k} onClick={() => set(k)}>
+          <button
+            type="button"
+            key={k}
+            aria-pressed={choice === k}
+            onClick={() => set(k)}
+          >
             <span className="radio" />
             <span>
-              <b>{k === "ow" ? "Warhammer · The Old World" : "WFRP · " + eds[k][0]}</b>
+              <b>
+                {k === "ow"
+                  ? "Warhammer · The Old World"
+                  : "WFRP · " + eds[k][0]}
+              </b>
               <small>{eds[k][2]}</small>
             </span>
           </button>
         ))}
       </div>
       <p className="hint">
-        Редакция меняется для текущего героя. У каждой свои характеристики, снаряжение и заметки. При возврате
-        все записи восстановятся.
+        Редакция меняется для текущего героя. У каждой свои характеристики,
+        снаряжение и заметки. При возврате все записи восстановятся.
       </p>
-      <button type="button" className="primary btn full" onClick={() => change(choice)}>
+      <button
+        type="button"
+        className="primary btn full"
+        onClick={() => change(choice)}
+      >
         Применить
       </button>
       <hr />
+      {installedSite && (
+        <>
+          <h3>Работа без интернета</h3>
+          <p className="hint" role="status">
+            {ready === null
+              ? "Сохраняем приложение на устройстве…"
+              : ready
+                ? "Готово к работе без сети"
+                : "Не удалось включить офлайн-режим. Проверьте подключение и перезагрузите страницу."}
+          </p>
+          {!navigator.standalone &&
+            !matchMedia("(display-mode: standalone)").matches && (
+              <p className="hint">
+                На iPhone откройте страницу в Safari и нажмите «Поделиться» →
+                «На экран Домой» → «Добавить». Откройте приложение с новой
+                иконки при включённом интернете и дождитесь готовности к работе
+                без сети.
+              </p>
+            )}
+          <hr />
+        </>
+      )}
       <h3>Данные персонажа</h3>
       <p className="hint">
-        Листы сохраняются в этом браузере. Для переноса сохраните файл со всеми редакциями героя. При импорте
-        появится новая копия.
+        Листы сохраняются в этом браузере. Для переноса сохраните файл со всеми
+        редакциями героя. При импорте появится новая копия.
       </p>
       <div className="form-grid">
         <button className="btn ghost" onClick={download}>
@@ -432,7 +584,11 @@ export function SettingsPanel({ e, close, change, download, load, print }) {
         <label className="btn ghost upload">
           <Upload size={17} />
           Импорт JSON
-          <input type="file" accept=".json,application/json" onChange={upload} />
+          <input
+            type="file"
+            accept=".json,application/json"
+            onChange={upload}
+          />
         </label>
         {error && (
           <div className="span" role="alert">
@@ -449,8 +605,8 @@ export function SettingsPanel({ e, close, change, download, load, print }) {
         )}
       </div>
       <p className="hint">
-        Неофициальный лист персонажа. Для спорных проверок и специальных правил сверяйтесь с книгой вашей
-        редакции.
+        Неофициальный лист персонажа. Для спорных проверок и специальных правил
+        сверяйтесь с книгой вашей редакции.
       </p>
     </Modal>
   )

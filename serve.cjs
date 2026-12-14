@@ -2,17 +2,26 @@ const http = require("node:http"),
   fs = require("node:fs")
 http
   .createServer((req, res) => {
-    let path = req.url.split("?")[0]
-    if (!["/", "/index.html", "/WFRP.html"].includes(path)) {
+    const path = req.url.split("?")[0].slice(1) || "index.html"
+    if (
+      !/^(index\.html|WFRP\.html|manifest\.webmanifest|sw\.js|icon-(180|192|512)\.png)$/.test(
+        path,
+      )
+    ) {
       res.writeHead(404)
       res.end()
       return
     }
-    let app = fs.readFileSync("dist/index.html")
-    res.setHeader("content-type", "text/html; charset=utf-8")
-    res.setHeader("cache-control", "no-store")
-    res.setHeader("content-length", app.length)
-    if (path === "/WFRP.html") res.setHeader("content-disposition", "attachment; filename=WFRP.html")
-    res.end(app)
+    const types = {
+      html: "text/html; charset=utf-8",
+      js: "text/javascript",
+      webmanifest: "application/manifest+json",
+      png: "image/png",
+    }
+    res.setHeader("Content-Type", types[path.split(".").pop()])
+    res.setHeader("Cache-Control", "no-cache")
+    if (path === "WFRP.html")
+      res.setHeader("Content-Disposition", "attachment; filename=WFRP.html")
+    res.end(fs.readFileSync("docs/" + path))
   })
-  .listen(3000, "0.0.0.0", () => console.log("Listening on 3000"))
+  .listen(Number(process.env.PORT) || 3000, "0.0.0.0")

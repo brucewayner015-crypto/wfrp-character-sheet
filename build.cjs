@@ -12,7 +12,9 @@ const js = esbuild.buildSync({
   target: ["chrome104", "safari16", "firefox110"],
 }).outputFiles[0].text
 const image = (n) =>
-  'url("data:image/webp;base64,' + fs.readFileSync("assets/" + n + ".webp").toString("base64") + '")'
+  'url("data:image/webp;base64,' +
+  fs.readFileSync("assets/" + n + ".webp").toString("base64") +
+  '")'
 let fonts = "",
   licenses = ""
 for (const [family, file, weights] of [
@@ -23,7 +25,15 @@ for (const [family, file, weights] of [
   for (const set of ["latin", "cyrillic"])
     for (const w of weights) {
       const f =
-        "node_modules/" + file + "/files/" + path.basename(file) + "-" + set + "-" + w + "-normal.woff2"
+        "node_modules/" +
+        file +
+        "/files/" +
+        path.basename(file) +
+        "-" +
+        set +
+        "-" +
+        w +
+        "-normal.woff2"
       fonts +=
         "@font-face{font-family:" +
         family +
@@ -32,13 +42,17 @@ for (const [family, file, weights] of [
         ";font-display:swap;src:url(data:font/woff2;base64," +
         fs.readFileSync(f).toString("base64") +
         ");unicode-range:" +
-        (set === "latin" ? "U+0000-024F,U+2000-206F,U+20AC,U+2212" : "U+0400-052F,U+2116") +
+        (set === "latin"
+          ? "U+0000-024F,U+2000-206F,U+20AC,U+2212"
+          : "U+0400-052F,U+2116") +
         "}"
     }
-  licenses += fs.readFileSync("node_modules/" + file + "/LICENSE", "utf8") + "\n"
+  licenses +=
+    fs.readFileSync("node_modules/" + file + "/LICENSE", "utf8") + "\n"
 }
 for (const file of ["lucide-react", "react", "react-dom", "scheduler"])
-  licenses += fs.readFileSync("node_modules/" + file + "/LICENSE", "utf8") + "\n"
+  licenses +=
+    fs.readFileSync("node_modules/" + file + "/LICENSE", "utf8") + "\n"
 const css = fs
   .readFileSync("src/style.css", "utf8")
   .replace("GLYPH_URL", image("glyphs"))
@@ -56,3 +70,25 @@ const html =
 fs.writeFileSync("dist/index.html", html)
 fs.copyFileSync("dist/index.html", "dist/WFRP.html")
 console.log("Portable HTML", html.length)
+
+const pwaHead = `
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Старый Свет">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+`
+const hosted = html.replace("</head>", pwaHead + "</head>")
+const hash = require("node:crypto").createHash("sha256").update(hosted)
+for (const name of fs.readdirSync("pwa").sort())
+  hash.update(fs.readFileSync("pwa/" + name))
+fs.cpSync("pwa", "docs", { recursive: true })
+fs.writeFileSync("docs/index.html", hosted)
+fs.writeFileSync("docs/WFRP.html", html)
+fs.writeFileSync(
+  "docs/sw.js",
+  fs
+    .readFileSync("pwa/sw.js", "utf8")
+    .replace("BUILD_ID", hash.digest("hex").slice(0, 16)),
+)
