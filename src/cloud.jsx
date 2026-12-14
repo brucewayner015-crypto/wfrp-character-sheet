@@ -1,3 +1,16 @@
+import {
+  ArrowLeft,
+  Send,
+  Paperclip,
+  Search,
+  UsersRound,
+  UserRound,
+  ChevronRight,
+  KeyRound,
+  Reply,
+  Trash2,
+  ArrowDown,
+} from "lucide-react"
 import React, { useEffect, useState } from "react"
 import { initializeApp } from "firebase/app"
 import { initializeAuth, indexedDBLocalPersistence, signInAnonymously } from "firebase/auth"
@@ -7,14 +20,14 @@ import {
   doc,
   setDoc,
   getDoc,
-  getDocs,
+  onSnapshot,
   deleteDoc,
   Bytes,
   query,
   orderBy,
   limit,
   serverTimestamp,
-} from "firebase/firestore/lite"
+} from "firebase/firestore"
 import { config } from "./firebase-config"
 import { Field, Modal } from "./ui"
 import { readCharacter, uid } from "./data"
@@ -66,7 +79,21 @@ async function connect(code, type) {
   }
 }
 export function Community({ hero, p, patch, close, add, toast, kind, history, map, receiveMap }) {
-  const generation = React.useRef(0)
+  const pane = React.useRef(null),
+    input = React.useRef(null),
+    stick = React.useRef(true)
+  const [mode, view] = useState("rooms"),
+    [more, expand] = useState(""),
+    [below, notify] = useState(false)
+  const rooms = ["Группа", "Личный чат", "Вторая группа"]
+  const saved = (r) => {
+    try {
+      return localStorage.getItem("wfrp.party." + r) || ""
+    } catch {
+      return ""
+    }
+  }
+
   const [room, roomSet] = useState("Группа"),
     [media, filter] = useState(false),
     [queryText, search] = useState("")
@@ -96,15 +123,15 @@ export function Community({ hero, p, patch, close, add, toast, kind, history, ma
           : e.message || "Ошибка подключения",
     )
   }
-  async function run(fn) {
+  async function run(fn, secret = code, key = slot) {
     if (busy) return
     wait(true)
     msg("Подключение…")
     try {
-      const c = ref || (await connect(code, kind))
+      const c = ref || (await connect(secret, kind))
       await fn(c)
       try {
-        localStorage.setItem(slot, code)
+        localStorage.setItem(key, secret)
       } catch {}
     } catch (e) {
       error(e)
@@ -112,313 +139,533 @@ export function Community({ hero, p, patch, close, add, toast, kind, history, ma
       wait(false)
     }
   }
-  async function refresh(c, check = false) {
-    const current = generation.current
-    if (check && c.head) {
-      const head = await getDocs(query(c.events, orderBy("time", "desc"), limit(1)))
-      if (head.docs[0]?.id === c.head) return
-    }
-    const snap = await getDocs(query(c.events, orderBy("time", "desc"), limit(50)))
-    c.head = snap.docs[0]?.id
-    const data = await Promise.all(
-      snap.docs.map(async (d) => {
-        try {
-          return { ...(await c.read(d)), mine: d.data().author === c.author, key: d.id }
-        } catch {
-          return null
-        }
-      }),
-    )
-    if (current !== generation.current) return
-    show(data.filter(Boolean))
-    msg("Обновлено в " + new Date().toLocaleTimeString("ru-RU"))
-  }
+
   useEffect(() => {
     if (!ref) return
-    const t = setInterval(() => {
-      if (!document.hidden && !busy) refresh(ref, true).catch(error)
-    }, 30000)
-    return () => clearInterval(t)
-  }, [ref, busy])
+    let seq = 0,
+      stopped = false
+    const stop = onSnapshot(
+      query(ref.events, orderBy("time", "desc"), limit(50)),
+      { includeMetadataChanges: true },
+      async (snap) => {
+        const batch = ++seq
+        const rows = await Promise.all(
+          snap.docs.map(async (d) => {
+            try {
+              const data = d.data({ serverTimestamps: "estimate" })
+              return {
+                ...(await ref.read(d)),
+                mine: data.author === ref.author,
+                key: d.id,
+                at: data.time?.toDate(),
+                pending: d.metadata.hasPendingWrites,
+              }
+            } catch {
+              return null
+            }
+          }),
+        )
+        if (stopped || seq !== batch) return
+        show(rows.filter(Boolean).reverse())
+        msg(snap.metadata.fromCache && !navigator.onLine ? "Нет сети. Ожидание подключения…" : "")
+        if (!stick.current && snap.docChanges().some((x) => x.type === "added")) notify(true)
+      },
+      error,
+    )
+    return () => {
+      stopped = true
+      stop()
+    }
+  }, [ref])
+  const bottom = () => {
+    stick.current = true
+    notify(false)
+    if (pane.current) pane.current.scrollTop = pane.current.scrollHeight
+  }
+  React.useLayoutEffect(() => {
+    if (stick.current) bottom()
+  }, [list, more, mode])
   const send = (extra = {}) =>
     run(async (c) => {
+      stick.current = true
       await c.send(doc(c.events), { name: hero.name, body, reply, pic, ...extra })
       type("")
       quote("")
       image("")
-      await refresh(c)
+      expand("")
+      msg("")
     })
   const change = (v) => {
-    generation.current++
-    quote("")
-    type("")
-    image("")
-    item("")
     setCode(v.trim().toLowerCase())
-    set(null)
-    show([])
     msg("")
   }
-  return (
-    <Modal title={personal ? "Личная копия" : "Группа и чат"} close={close} wide>
-      <p className="hint">
-        {personal
-          ? "Сохраните все редакции одного героя. Новый снимок заменяет предыдущий по этому коду. Сохраните код в надёжном месте — с ним можно прочитать и заменить копию."
-          : "Пригласите игроков по общему коду. Участники видят сообщения и вложения. Сообщения хранятся в Firebase, обновляются каждые 30 секунд при открытом чате."}
-      </p>
-      {!personal && (
-        <div className="seg">
-          {["Группа", "Личный чат", "Вторая группа"].map((s) => (
-            <button
-              key={s}
-              disabled={busy}
-              className={room === s ? "active" : ""}
-              onClick={() => {
-                roomSet(s)
-                change(localStorage.getItem("wfrp.party." + s) || "")
-              }}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
-      {!personal && room === "Личный чат" && (
+  const reset = () => {
+    set(null)
+    show([])
+    search("")
+    filter(false)
+    expand("")
+    type("")
+    quote("")
+    item("")
+    image("")
+    notify(false)
+    stick.current = true
+    msg("")
+  }
+  const enter = (secret, r) =>
+    run(
+      async (c) => {
+        set(c)
+        view("thread")
+        msg("")
+      },
+      secret,
+      "wfrp.party." + r,
+    )
+  function select(r, edit = false) {
+    const secret = saved(r)
+    reset()
+    roomSet(r)
+    setCode(secret)
+    view("join")
+    if (secret && !edit) enter(secret, r)
+  }
+  if (personal)
+    return (
+      <>
         <p className="hint">
-          Для диалога создайте отдельный код и передайте только собеседнику. Войти может каждый, у кого есть
-          этот код.
+          Сохраните секретный код отдельно. Он позволяет прочитать и заменить все редакции героя в облаке.
         </p>
-      )}
-      <Field
-        disabled={busy}
-        label={personal ? "Секретный код героя" : "Код группы"}
-        value={code}
-        onChange={change}
-        maxLength={64}
-        autoComplete="off"
-      />
-      <div className="wrap-buttons blockspace">
-        {!ref && (
-          <button className="btn ghost" onClick={() => change(hex(bytes(32)))}>
-            Новый код
-          </button>
-        )}
-        <button
-          className="btn ghost"
-          disabled={code.length !== 64}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(code)
-              msg("Код скопирован")
-            } catch {
-              msg("Скопируйте код из поля вручную")
-            }
-          }}
-        >
-          Копировать код
-        </button>
-        {personal ? (
-          <>
-            <button
-              disabled={busy}
-              className="btn primary"
-              onClick={() =>
-                run(async (c) => {
-                  await c.send(c.base, { format: "wfrp-sheet-1", character: hero })
-                  msg("Копия сохранена")
-                })
-              }
-            >
-              Сохранить
+        <Field
+          disabled={busy}
+          label={personal ? "Секретный код героя" : "Код группы"}
+          value={code}
+          onChange={change}
+          maxLength={64}
+          autoComplete="off"
+        />
+        <div className="wrap-buttons blockspace">
+          {!ref && (
+            <button className="btn ghost" onClick={() => change(hex(bytes(32)))}>
+              Новый код
             </button>
-            <button
-              className="btn ghost"
-              disabled={busy}
-              onClick={() =>
-                run(async (c) => {
-                  add(readCharacter(JSON.stringify(await c.read(await getDoc(c.base)))))
-                })
-              }
-            >
-              Восстановить как нового
-            </button>
-          </>
-        ) : (
+          )}
           <button
-            className="btn primary"
+            className="btn ghost"
+            disabled={code.length !== 64}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(code)
+                msg("Код скопирован")
+              } catch {
+                msg("Скопируйте код из поля вручную")
+              }
+            }}
+          >
+            Копировать код
+          </button>
+          <button
             disabled={busy}
+            className="btn primary"
             onClick={() =>
               run(async (c) => {
-                await refresh(c)
-                set(c)
+                await c.send(c.base, { format: "wfrp-sheet-1", character: hero })
+                msg("Копия сохранена")
               })
             }
           >
-            {ref ? "Обновить" : "Открыть чат"}
+            Сохранить
           </button>
-        )}
-      </div>
-      <p className="hint" role="status">
-        {status}
-      </p>
-      {ref && (
-        <>
-          {reply && (
-            <button className="under" onClick={() => quote("")}>
-              × {reply}
-            </button>
-          )}
-          <Field label="Сообщение" multi value={body} onChange={type} maxLength={1800} />
-          <div className="wrap-buttons blockspace">
-            <button className="btn primary" disabled={busy || (!body.trim() && !pic)} onClick={() => send()}>
-              Отправить
-            </button>
-            <label className="btn ghost upload">
-              Вложение
-              <input
-                type="file"
-                accept="image/*,audio/*,video/*"
-                onChange={async (ev) => {
-                  try {
-                    const f = ev.target.files[0]
-                    if (/^(audio|video)\//.test(f.type)) {
-                      if (f.size > 650000) return msg("Для аудио и видео предел 650 КБ")
-                      const reader = new FileReader()
-                      reader.onload = () => image(reader.result)
-                      reader.readAsDataURL(f)
-                    } else image(await resize(f, 850))
-                  } catch {
-                    msg("Не удалось открыть файл")
-                  }
-                }}
-              />
-            </label>
-            {pic && <button onClick={() => image("")}>× Убрать вложение</button>}
-            {history?.length > 0 && (
-              <button
-                className="btn ghost"
-                disabled={busy}
-                onClick={() =>
-                  send({ body: [history[0].title, history[0].big, history[0].note].join(" · ") })
-                }
-              >
-                Отправить бросок
-              </button>
-            )}
-            {map && (
-              <button
-                className="btn ghost"
-                disabled={busy}
-                onClick={() => send({ pic: map.img, pins: map.pins, body: body || "Карта группы" })}
-              >
-                Отправить карту
-              </button>
-            )}
-          </div>
-          {p.gear.length > 0 && (
-            <div className="row">
-              <Field
-                label="Предмет"
-                choices={[["", "Выберите предмет"], ...p.gear.map((v, i) => [String(i), v.name])]}
-                value={idx}
-                onChange={item}
-              />
-              <button
-                className="btn ghost"
-                disabled={busy || !p.gear[idx]}
-                onClick={() => send({ gear: p.gear[idx] })}
-              >
-                Поделиться копией
-              </button>
-            </div>
-          )}
-          {!list.length && <p className="hint">В этой группе пока нет сообщений.</p>}
-          <div className="row">
-            <Field label="Поиск по чату" value={queryText} onChange={search} />
-            <button className="btn ghost" onClick={() => filter(!media)}>
-              {media ? "Все сообщения" : "Медиатека"}
-            </button>
-          </div>
-          {list
-            .filter(
-              (v) =>
-                (!media || v.pic) &&
-                (String(v.body) + String(v.name)).toLowerCase().includes(queryText.toLowerCase()),
+          <button
+            className="btn ghost"
+            disabled={busy}
+            onClick={() =>
+              run(async (c) => {
+                add(readCharacter(JSON.stringify(await c.read(await getDoc(c.base)))))
+              })
+            }
+          >
+            Восстановить как нового
+          </button>
+        </div>
+        <p className="hint" role="status">
+          {status}
+        </p>
+      </>
+    )
+  const rows = list.filter(
+    (v) =>
+      (!media || v.pic) &&
+      (String(v.body) + String(v.name)).toLowerCase().includes(queryText.trim().toLowerCase()),
+  )
+  const back = () => {
+    if (mode === "rooms") return close()
+    if (busy) return
+    reset()
+    view("rooms")
+  }
+  const tools = (k) => {
+    expand(more === k ? "" : k)
+    search("")
+    filter(false)
+  }
+  return (
+    <Modal title={mode === "rooms" ? "Сообщения" : room} close={close} skin="messenger" wide>
+      {mode === "rooms" ? (
+        <div className="rooms">
+          <h3>Беседы</h3>
+          {rooms.map((r, i) => {
+            const Icon = i === 1 ? UserRound : UsersRound
+            return (
+              <div key={r} className="roomrow">
+                <button className="room-open" onClick={() => select(r)}>
+                  <i>
+                    <Icon size={23} />
+                  </i>
+                  <span>
+                    {r}
+                    <small>
+                      {saved(r)
+                        ? "Открыть переписку"
+                        : i === 1
+                          ? "Создать диалог по коду"
+                          : "Создать группу или присоединиться"}
+                    </small>
+                  </span>
+                  <ChevronRight size={17} />
+                </button>
+                {saved(r) && (
+                  <button
+                    aria-label={"Изменить код · " + r}
+                    className="icon-btn"
+                    onClick={() => select(r, true)}
+                  >
+                    <KeyRound size={18} />
+                  </button>
+                )}
+              </div>
             )
-            .map((v) => (
-              <div key={v.key} className="message">
-                <b>{String(v.name)}</b>
-                {v.reply && <small>↳ {String(v.reply)}</small>}
-                <p>{String(v.body || "")}</p>
-                {/^data:image\/jpeg;base64,/.test(v.pic) && <img src={v.pic} alt="Вложение" />}
-                {typeof v.pic === "string" && v.pic.startsWith("data:audio/") && (
-                  <audio controls src={v.pic} />
-                )}
-                {typeof v.pic === "string" && v.pic.startsWith("data:video/") && (
-                  <video controls src={v.pic} />
-                )}
-                {Array.isArray(v.pins) && /^data:image\/jpeg;base64,/.test(v.pic) && (
+          })}
+          <p className="hint">
+            Сообщения отправляются от имени героя <b>{hero.name}</b>. Доступ к беседе есть у всех, кто знает
+            её код.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="chatbar">
+            <button className="add-link" disabled={busy} onClick={back}>
+              <ArrowLeft size={17} />
+              Беседы
+            </button>
+            {ref && (
+              <>
+                <span className="grow" />
+                <button className="icon-btn" aria-label="Поиск по чату" onClick={() => tools("search")}>
+                  <Search size={19} />
+                </button>
+                <button className="icon-btn" aria-label="Код приглашения" onClick={() => tools("code")}>
+                  <KeyRound size={19} />
+                </button>
+              </>
+            )}
+          </div>
+          {!ref ? (
+            <div className="rooms">
+              <h3>{room === "Личный чат" ? "Личная переписка" : "Приглашение в группу"}</h3>
+              <p className="hint">
+                Вставьте код от другого игрока или создайте новый и передайте его участникам. Сохраняется
+                после открытия беседы.
+              </p>
+              <Field
+                label="Код группы"
+                value={code}
+                disabled={busy}
+                onChange={change}
+                maxLength={70}
+                autoComplete="off"
+              />
+              <div className="wrap-buttons blockspace">
+                <button className="btn ghost" disabled={busy} onClick={() => change(hex(bytes(32)))}>
+                  Новый код
+                </button>
+                <button
+                  className="btn primary"
+                  disabled={busy || code.length !== 64}
+                  onClick={() => enter(code, room)}
+                >
+                  Открыть чат
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {more === "code" && (
+                <div className="chat-extra">
+                  <Field
+                    label="Код приглашения"
+                    readOnly
+                    value={code}
+                    onChange={() => {}}
+                    onFocus={(ev) => ev.target.select()}
+                  />
                   <button
-                    className="btn ghost"
+                    className="under"
                     onClick={async () => {
-                      if (map && !confirm("Заменить местную карту?")) return
                       try {
-                        await receiveMap({
-                          img: v.pic,
-                          pins: v.pins
-                            .filter((x) => x && Number.isFinite(x.x) && Number.isFinite(x.y))
-                            .map((x) => ({ id: uid(), label: String(x.label), x: x.x, y: x.y })),
-                        })
-                        msg("Карта открыта в инструментах")
+                        await navigator.clipboard.writeText(code)
+                        msg("Код скопирован")
                       } catch {
-                        msg("Не удалось сохранить карту")
+                        msg("Выделите код и скопируйте вручную")
                       }
                     }}
                   >
-                    Сохранить карту с метками
+                    Копировать код
                   </button>
+                </div>
+              )}
+              {more === "search" && (
+                <div className="chat-extra row">
+                  <Field label="Поиск" value={queryText} onChange={search} />
+                  <button className="btn ghost" onClick={() => filter(!media)}>
+                    {media ? "Все сообщения" : "Медиатека"}
+                  </button>
+                </div>
+              )}
+              <div
+                className="thread"
+                role="log"
+                ref={pane}
+                onScroll={(ev) => {
+                  const el = ev.currentTarget
+                  stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+                  if (stick.current) notify(false)
+                }}
+              >
+                {!rows.length && (
+                  <p className="hint">
+                    {list.length
+                      ? "Нет совпадений"
+                      : "Начните разговор. Код приглашения доступен по значку ключа."}
+                  </p>
                 )}
-                {v.gear && (
-                  <button
-                    className="btn ghost"
-                    onClick={() => {
-                      patch({
-                        gear: [
-                          {
-                            id: uid(),
-                            name: String(v.gear.name),
-                            value: String(v.gear.value),
-                            note: String(v.gear.note),
-                          },
-                          ...p.gear,
-                        ],
-                      })
-                      msg("Копия в снаряжении")
-                    }}
-                  >
-                    Взять копию · {String(v.gear.name)}
-                  </button>
-                )}
-                <div className="wrap-buttons">
-                  <button className="under" onClick={() => quote((v.name + " · " + v.body).slice(0, 100))}>
-                    Ответить
-                  </button>
-                  {v.mine && (
-                    <button
-                      className="under"
-                      onClick={() =>
-                        run(async (c) => {
-                          await deleteDoc(doc(c.events, v.key))
-                          await refresh(c)
-                        })
-                      }
-                    >
-                      Удалить
-                    </button>
+                {rows.map((v, i) => (
+                  <React.Fragment key={v.key}>
+                    {v.at?.toDateString() !== rows[i - 1]?.at?.toDateString() && (
+                      <div className="day">
+                        {v.at?.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}
+                      </div>
+                    )}
+                    <div className={"message " + (v.mine ? "mine" : "theirs")}>
+                      <b>{String(v.name)}</b>
+                      {v.reply && <small>{String(v.reply)}</small>}
+                      <p>{String(v.body || "")}</p>
+                      {/^data:image\/jpeg;base64,/.test(v.pic) && <img src={v.pic} alt="Вложение" />}
+                      {typeof v.pic === "string" && v.pic.startsWith("data:audio/") && (
+                        <audio controls src={v.pic} />
+                      )}
+                      {typeof v.pic === "string" && v.pic.startsWith("data:video/") && (
+                        <video controls src={v.pic} />
+                      )}
+                      {Array.isArray(v.pins) && /^data:image\/jpeg;base64,/.test(v.pic) && (
+                        <button
+                          className="btn ghost"
+                          onClick={async () => {
+                            if (map && !confirm("Заменить местную карту?")) return
+                            try {
+                              await receiveMap({
+                                img: v.pic,
+                                pins: v.pins
+                                  .filter((x) => x && Number.isFinite(x.x) && Number.isFinite(x.y))
+                                  .map((x) => ({ id: uid(), label: String(x.label), x: x.x, y: x.y })),
+                              })
+                              msg("Карта открыта в инструментах")
+                            } catch {
+                              msg("Не удалось сохранить карту")
+                            }
+                          }}
+                        >
+                          Сохранить карту с метками
+                        </button>
+                      )}
+                      {v.gear && (
+                        <button
+                          className="btn ghost"
+                          onClick={() => {
+                            patch({
+                              gear: [
+                                {
+                                  id: uid(),
+                                  name: String(v.gear.name),
+                                  value: String(v.gear.value),
+                                  note: String(v.gear.note),
+                                },
+                                ...p.gear,
+                              ],
+                            })
+                            msg("Копия в снаряжении")
+                          }}
+                        >
+                          Взять копию · {String(v.gear.name)}
+                        </button>
+                      )}
+
+                      <div className="msg-actions">
+                        <time>
+                          {v.pending
+                            ? "Отправляется…"
+                            : v.at?.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
+                        </time>
+                        <button
+                          aria-label="Ответить"
+                          onClick={() => {
+                            quote((v.name + " · " + (v.body || "Вложение")).slice(0, 100))
+                            input.current.focus()
+                          }}
+                        >
+                          <Reply size={16} />
+                        </button>
+                        {v.mine && (
+                          <button
+                            aria-label="Удалить сообщение"
+                            disabled={busy}
+                            onClick={() => {
+                              if (confirm("Удалить сообщение для всех?"))
+                                run(async (c) => {
+                                  await deleteDoc(doc(c.events, v.key))
+                                  msg("")
+                                })
+                            }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </React.Fragment>
+                ))}
+              </div>
+              {below && (
+                <button className="add-link" onClick={bottom}>
+                  <ArrowDown size={16} />К новым сообщениям
+                </button>
+              )}
+              {more === "add" && (
+                <div className="chat-extra">
+                  <div className="wrap-buttons">
+                    <label className="btn ghost upload">
+                      Фото, видео или аудио
+                      <input
+                        type="file"
+                        accept="image/*,audio/*,video/*"
+                        onChange={async (ev) => {
+                          try {
+                            const f = ev.target.files[0]
+                            if (/^(audio|video)\//.test(f.type)) {
+                              if (f.size > 650000) return msg("Для аудио и видео предел 650 КБ")
+                              const reader = new FileReader()
+                              reader.onload = () => image(reader.result)
+                              reader.readAsDataURL(f)
+                            } else image(await resize(f, 850))
+                          } catch {
+                            msg("Не удалось открыть файл")
+                          }
+                        }}
+                      />
+                    </label>
+                    {pic && <button onClick={() => image("")}>× Убрать вложение</button>}
+                    {history?.length > 0 && (
+                      <button
+                        className="btn ghost"
+                        disabled={busy}
+                        onClick={() =>
+                          send({ body: [history[0].title, history[0].big, history[0].note].join(" · ") })
+                        }
+                      >
+                        Отправить бросок
+                      </button>
+                    )}
+                    {map && (
+                      <button
+                        className="btn ghost"
+                        disabled={busy}
+                        onClick={() => send({ pic: map.img, pins: map.pins, body: body || "Карта группы" })}
+                      >
+                        Отправить карту
+                      </button>
+                    )}
+                  </div>
+                  {p.gear.length > 0 && (
+                    <div className="row">
+                      <Field
+                        label="Предмет"
+                        choices={[["", "Выберите предмет"], ...p.gear.map((v, i) => [String(i), v.name])]}
+                        value={idx}
+                        onChange={item}
+                      />
+                      <button
+                        className="btn ghost"
+                        disabled={busy || !p.gear[idx]}
+                        onClick={() => send({ gear: p.gear[idx] })}
+                      >
+                        Поделиться копией
+                      </button>
+                    </div>
                   )}
                 </div>
+              )}
+              {reply && (
+                <button className="quote" onClick={() => quote("")}>
+                  × {reply}
+                </button>
+              )}
+              {pic && (
+                <button className="quote" onClick={() => image("")}>
+                  × Вложение добавлено
+                </button>
+              )}
+              <div className="compose">
+                <button className="icon-btn" aria-label="Прикрепить" onClick={() => tools("add")}>
+                  <Paperclip size={21} />
+                </button>
+                <textarea
+                  disabled={busy}
+                  aria-label="Сообщение"
+                  ref={input}
+                  placeholder="Сообщение…"
+                  value={body}
+                  rows={1}
+                  maxLength={1800}
+                  onChange={(ev) => type(ev.target.value)}
+                  onKeyDown={(ev) => {
+                    if (
+                      ev.key === "Enter" &&
+                      !ev.shiftKey &&
+                      !ev.nativeEvent.isComposing &&
+                      matchMedia("(pointer:fine)").matches
+                    ) {
+                      ev.preventDefault()
+                      if (body.trim() || pic) send()
+                    }
+                  }}
+                />
+                <button
+                  className="btn primary"
+                  aria-label="Отправить"
+                  disabled={busy || (!body.trim() && !pic)}
+                  onClick={() => send()}
+                >
+                  <Send size={19} />
+                </button>
               </div>
-            ))}
+            </>
+          )}
+          {status && (
+            <small role="status" className="chat-status">
+              {status}
+            </small>
+          )}
         </>
       )}
     </Modal>

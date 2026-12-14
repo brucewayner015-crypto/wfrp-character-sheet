@@ -10,6 +10,7 @@ const random = (sides) => {
   return (r[0] % sides) + 1
 }
 export function Dice({ e, close, check, history, log }) {
+  const [difficulty, level] = useState(0)
   const context = check || {}
   const [kind, pick] = useState(
     context.free
@@ -59,7 +60,7 @@ export function Dice({ e, close, check, history, log }) {
       result.ok = net > 0
     } else if (kind === "test") {
       const v = random(100),
-        target = Number(goal) + Number(mod)
+        target = Number(goal) + Number(mod) + difficulty
       const success = e === "4" || e === "5" ? v <= 5 || (v <= target && v < 96) : v <= target
       result.big = v
       result.note = (success ? "Успех" : "Провал") + " · Цель " + target
@@ -135,7 +136,38 @@ export function Dice({ e, close, check, history, log }) {
               <Field label="Значение" number value={goal} max={9999} onChange={setGoal} />
               <Field label="Модификатор" number min={-999} max={999} value={mod} onChange={setMod} />
             </div>
-            <p className="hint">Проверка d100 · Цель с учётом модификатора {+goal + +mod}</p>
+            {e === "4" && (
+              <div className="blockspace">
+                <Field
+                  label="Сложность проверки"
+                  choices={[
+                    [60, "Элементарная +60"],
+                    [40, "Лёгкая +40"],
+                    [20, "Заурядная +20"],
+                    [0, "Серьёзная +0"],
+                    [-10, "Трудная −10"],
+                    [-20, "Тяжёлая −20"],
+                    [-30, "Безумная −30"],
+                  ]}
+                  value={difficulty}
+                  onChange={(v) => {
+                    level(+v)
+                    setOut(null)
+                  }}
+                />
+                <small>
+                  Шпаргалка WFRP 4 ·{" "}
+                  {window.Sheet ? (
+                    "wfb.lol"
+                  ) : (
+                    <a href="https://wfb.lol/#wfrp-qref" target="_blank" rel="noopener noreferrer">
+                      wfb.lol ↗
+                    </a>
+                  )}
+                </small>
+              </div>
+            )}
+            <p className="hint">Проверка d100 · Цель с учётом модификатора {+goal + +mod + difficulty}</p>
           </>
         )}
         {kind === "pool" && (

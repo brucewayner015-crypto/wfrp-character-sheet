@@ -1,7 +1,7 @@
 import { Builder, Library } from "./forge"
-import { Kit, Look, defaults, useLook, snapshot, file, tone } from "./tools"
+import { Kit, Look, Backups, defaults, useLook, snapshot, file, tone } from "./tools"
 import { Community } from "./cloud"
-import { Wrench } from "lucide-react"
+import { MessageCircle } from "lucide-react"
 import React, { useEffect, useState, useRef } from "react"
 import { createRoot } from "react-dom/client"
 import {
@@ -248,17 +248,11 @@ function App() {
               <ChevronDown size={15} />
             </button>
             <div className="push" />
-            <button
-              type="button"
-              className="edition textbtn"
-              onClick={() => open("settings")}
-              title="Выбрать редакцию"
-            >
+            <div className="edition textbtn" title="Редакция игры">
               <BookOpenText size={18} />
               <span>{eds[e][0]}</span>
               <b className="compact">{e === "ow" ? "TOW" : e + "e"}</b>
-              <ChevronDown size={15} />
-            </button>
+            </div>
             <span className="sep right-sep" />
             <button
               type="button"
@@ -269,8 +263,8 @@ function App() {
               <Die size={22} />
               <span>Бросить кубики</span>
             </button>
-            <IconBtn title="Инструменты" onClick={() => open("kit")}>
-              <Wrench size={20} />
+            <IconBtn title="Чат" onClick={() => open("party")}>
+              <MessageCircle size={23} />
             </IconBtn>
             <IconBtn title="Настройки" onClick={() => open("settings")}>
               <Settings size={23} />
@@ -417,7 +411,7 @@ function App() {
               Скачать приложение
             </a>
           )}
-          <button onClick={() => open("settings")}>Настройки и экспорт</button>
+          <span>{eds[e][1]} · 1.2.0</span>
         </footer>
       </div>
       {notice && (
@@ -466,9 +460,6 @@ function App() {
             <Plus size={18} />
             Создать персонажа
           </button>
-          <button className="under" onClick={() => open("settings")}>
-            Импорт и экспорт персонажей
-          </button>
         </Modal>
       )}
       {m === "delete" && (
@@ -510,12 +501,7 @@ function App() {
       {m === "builder" && <Builder {...ctx} />}
       {m === "library" && <Library {...ctx} kind={modal.data} />}
       {m === "kit" && <Kit {...ctx} start={modal.data} />}
-      {m === "look" && (
-        <Modal title="Настройки листа" close={close} wide>
-          <Look sections={sections} o={o} set={setO} />
-        </Modal>
-      )}
-      {["party", "cloud"].includes(m) && (
+      {m === "party" && (
         <Community
           {...ctx}
           kind={m}
@@ -527,7 +513,11 @@ function App() {
       )}
       {m === "settings" && (
         <SettingsPanel
-          open={open}
+          tools={<Kit {...ctx} inline />}
+          display={<Look sections={sections} o={o} set={setO} pane="screen" />}
+          layout={<Look sections={sections} o={o} set={setO} pane="layout" />}
+          backups={<Backups {...ctx} />}
+          vault={<Community {...ctx} kind="cloud" />}
           e={e}
           close={close}
           change={change}

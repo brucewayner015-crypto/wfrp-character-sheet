@@ -15,6 +15,7 @@ export const defaults = {
   theme: "classic",
   shape: "5px",
   font: "Display",
+  bodyFont: "Golos",
   scale: 100,
   fontScale: 100,
   volume: 35,
@@ -49,15 +50,17 @@ export function useLook(o) {
   useEffect(() => {
     const root = document.documentElement
     for (const [k, v] of Object.entries(switches)) root.classList.toggle("opt-" + k, !!o[k])
+    root.classList.toggle("large-type", o.fontScale * o.scale > 11400)
     root.classList.toggle("tinted", o.theme !== "classic")
     ;["accent", "tile", "ink", "ruby"].forEach((key, i) => root.style.setProperty("--" + key, o.colors[i]))
     root.style.setProperty("--r", o.shape)
     root.style.setProperty("--display", o.font + ",Georgia,serif")
+    root.style.setProperty("--body-font", (o.allFont ? o.font : o.bodyFont) + ",system-ui,sans-serif")
     root.style.setProperty("--size", o.fontScale / 100)
     root.style.setProperty("--scale", o.scale / 100)
   }, [o])
 }
-export function Look({ o, set, sections }) {
+export function Look({ o, set, sections, pane }) {
   const move = (i, d) => {
     const tabs = [...o.tabs]
     ;[tabs[i], tabs[i + d]] = [tabs[i + d], tabs[i]]
@@ -67,83 +70,131 @@ export function Look({ o, set, sections }) {
   const [status, msg] = useState("")
   return (
     <>
-      <h3>Оформление и игра</h3>
-      <div className="form-grid">
-        <Field
-          label="Тема"
-          choices={[
-            ["classic", "Старый Свет"],
-            ["forest", "Лес"],
-            ["wine", "Бургундия"],
-            ["night", "Лунная ночь"],
-            ["custom", "Своя палитра"],
-          ]}
-          value={o.theme}
-          onChange={(v) => set({ ...o, theme: v, colors: colors[v] || o.colors })}
-        />
-        <Field
-          label="Кнопки и рамки"
-          choices={[
-            ["0px", "Прямые"],
-            ["5px", "Классика"],
-            ["16px", "Скруглённые"],
-          ]}
-          {...field("shape")}
-        />
-        <Field
-          label="Шрифт"
-          choices={[
-            ["Display", "Гарамонд"],
-            ["Alegreya", "Алегрея"],
-            ["Golos", "Голос"],
-            ["Georgia", "Georgia"],
-          ]}
-          {...field("font")}
-        />
-        <Field
-          label="Размер текста"
-          choices={[90, 100, 110, 120, 130].map((v) => [v, v + "%"])}
-          {...field("fontScale")}
-        />
-        <Field
-          label="Масштаб интерфейса"
-          choices={[85, 90, 100, 105, 110].map((v) => [v, v + "%"])}
-          {...field("scale")}
-        />
-        <Field label="Громкость" type="range" min="0" max="100" {...field("volume")} />
-        {o.theme === "custom" &&
-          ["Акцент", "Карточка", "Текст", "Кнопка"].map((l, i) => (
-            <Field
-              key={i}
-              label={l}
-              type="color"
-              value={o.colors[i]}
-              onChange={(v) => set({ ...o, colors: o.colors.map((c, j) => (i === j ? v : c)) })}
-            />
-          ))}
-      </div>
-      <div className="switches">
-        {Object.entries(switches).map(([k, l]) => (
-          <label key={k}>
-            <input type="checkbox" checked={!!o[k]} onChange={() => set({ ...o, [k]: !o[k] })} />
-            {l}
-          </label>
-        ))}
-      </div>
-      <details className="blockspace">
-        <summary>Порядок вкладок</summary>
-        {o.tabs.map((k, i) => (
-          <div className="row" key={k}>
-            <span className="grow">{sections[k][0]}</span>
-            <button className="icon-btn" disabled={!i} onClick={() => move(i, -1)}>
-              ↑
-            </button>
-            <button className="icon-btn" disabled={i === 6} onClick={() => move(i, 1)}>
-              ↓
-            </button>
+      {pane === "screen" ? (
+        <>
+          <div className="font-demo">
+            <strong>Старый Свет</strong>
+            <span>Внимательность · 42</span>
+            <small>Проверка навыка, бросок d100</small>
           </div>
-        ))}
-      </details>
+          <div className="form-grid">
+            {["font", "bodyFont"].map((key, i) => (
+              <Field
+                key={key}
+                label={i ? "Основной текст" : "Заголовки"}
+                choices={[
+                  ["Display", "Гарамонд"],
+                  ["Alegreya", "Алегрея"],
+                  ["Golos", "Голос"],
+                  ["Georgia", "Georgia"],
+                  ["system-ui", "Системный"],
+                ]}
+                value={i && o.allFont ? o.font : o[key]}
+                onChange={(v) => set({ ...o, [key]: v, allFont: false })}
+              />
+            ))}
+          </div>
+          {[
+            ["fontScale", "Размер текста", 85, 140],
+            ["scale", "Масштаб интерфейса", 80, 120],
+          ].map(([k, label, min, max]) => (
+            <div key={k} className="slider-line">
+              <label htmlFor={k}>{label}</label>
+              <b>{o[k]}%</b>
+              <input
+                type="range"
+                id={k}
+                value={o[k]}
+                min={min}
+                max={max}
+                step="5"
+                onChange={(ev) => set({ ...o, [k]: +ev.target.value })}
+              />
+            </div>
+          ))}
+          <button
+            className="add-link"
+            onClick={() =>
+              set({ ...o, fontScale: 100, scale: 100, font: "Display", bodyFont: "Golos", allFont: false })
+            }
+          >
+            Вернуть исходный размер и шрифты
+          </button>
+          <div className="switches">
+            <label>
+              <input
+                type="checkbox"
+                checked={!!o.allFont}
+                onChange={() => set({ ...o, allFont: !o.allFont })}
+              />
+              Шрифт заголовков для всего листа
+            </label>
+          </div>
+          <p className="hint">Изменения видны сразу и сохраняются на этом устройстве.</p>
+          <div className="form-grid">
+            <Field
+              label="Тема"
+              choices={[
+                ["classic", "Старый Свет"],
+                ["forest", "Лес"],
+                ["wine", "Бургундия"],
+                ["night", "Лунная ночь"],
+                ["custom", "Своя палитра"],
+              ]}
+              value={o.theme}
+              onChange={(v) => set({ ...o, theme: v, colors: colors[v] || o.colors })}
+            />
+            <Field
+              label="Кнопки и рамки"
+              choices={[
+                ["0px", "Прямые"],
+                ["5px", "Классика"],
+                ["16px", "Скруглённые"],
+              ]}
+              {...field("shape")}
+            />
+            {o.theme === "custom" &&
+              ["Акцент", "Карточка", "Текст", "Кнопка"].map((l, i) => (
+                <Field
+                  key={i}
+                  label={l}
+                  type="color"
+                  value={o.colors[i]}
+                  onChange={(v) => set({ ...o, colors: o.colors.map((c, j) => (i === j ? v : c)) })}
+                />
+              ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <h3>Параметры листа</h3>
+          <Field label="Громкость" type="range" min="0" max="100" {...field("volume")} />
+          <div className="switches">
+            {Object.entries(switches)
+              .filter(([k]) => k !== "allFont")
+              .map(([k, l]) => (
+                <label key={k}>
+                  <input type="checkbox" checked={!!o[k]} onChange={() => set({ ...o, [k]: !o[k] })} />
+                  {l}
+                </label>
+              ))}
+          </div>
+          <details className="blockspace">
+            <summary>Порядок вкладок</summary>
+            {o.tabs.map((k, i) => (
+              <div className="row" key={k}>
+                <span className="grow">{sections[k][0]}</span>
+                <button className="icon-btn" disabled={!i} onClick={() => move(i, -1)}>
+                  ↑
+                </button>
+                <button className="icon-btn" disabled={i === 6} onClick={() => move(i, 1)}>
+                  ↓
+                </button>
+              </div>
+            ))}
+          </details>
+        </>
+      )}
       <div className="wrap-buttons">
         <button className="btn ghost" onClick={() => set(defaults)}>
           Сбросить вид и настройки
@@ -508,9 +559,13 @@ function Growth({ p, e, patch }) {
     </>
   )
 }
+function Inline({ children }) {
+  return <>{children}</>
+}
 export function Kit(ctx) {
   const { close, o, p, open, hero, e, patch } = ctx
   const [tab, set] = useState(ctx.start || "Меню")
+  const Frame = ctx.inline ? Inline : Modal
   const problems = [
     !p.max && "Не указан максимум ран",
     !p.career && "Не указана карьера",
@@ -519,7 +574,7 @@ export function Kit(ctx) {
     p.res["Удача"] > p.res["Судьба"] && "Удача превышает судьбу",
   ].filter(Boolean)
   return (
-    <Modal title={tab === "Меню" ? "Инструменты" : tab} close={close} wide>
+    <Frame title={tab === "Меню" ? "Инструменты" : tab} close={close} wide>
       {tab !== "Меню" && (
         <button className="btn ghost blockspace" onClick={() => set("Меню")}>
           ← Инструменты
@@ -527,16 +582,7 @@ export function Kit(ctx) {
       )}
       {tab === "Меню" ? (
         <div className="form-grid">
-          {[
-            "Развитие",
-            "Калькулятор",
-            "Карта",
-            "Звуки",
-            "Проверка листа",
-            "Группа и чат",
-            "Облачная копия",
-            "Снимки",
-          ].map((v) => (
+          {["Развитие", "Калькулятор", "Карта", "Звуки", "Проверка листа"].map((v) => (
             <button
               key={v}
               className="btn ghost"
@@ -567,6 +613,6 @@ export function Kit(ctx) {
       ) : (
         <p>{problems.join(" · ") || "Базовые показатели заполнены."}</p>
       )}
-    </Modal>
+    </Frame>
   )
 }

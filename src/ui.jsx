@@ -1,3 +1,4 @@
+import { Gamepad2, Monitor, PanelsTopLeft, Database, Wrench } from "lucide-react"
 import { installedSite, offline } from "./offline"
 import React, { useEffect, useRef, useState } from "react"
 import { X, Plus, Minus, Pencil, UserRound, Check, Trash2, Upload, Camera, ScrollText } from "lucide-react"
@@ -89,21 +90,32 @@ export function Panel({ title, children, tools, cls = "", Icon }) {
     </section>
   )
 }
-export function Modal({ title, children, close, wide = false }) {
+export function Modal({ title, children, close, wide = false, skin = "" }) {
   const ref = useRef()
   useEffect(() => {
     let el = ref.current
     el.showModal()
+    const viewport = window.visualViewport
+    const resize = () => {
+      if (!viewport || !skin) return
+      el.style.setProperty("--visible-height", viewport.height + "px")
+      el.style.setProperty("--visible-top", viewport.offsetTop + "px")
+    }
+    resize()
+    viewport?.addEventListener("resize", resize)
+    viewport?.addEventListener("scroll", resize)
     let prev = document.body.style.overflow
     document.body.style.overflow = "hidden"
     return () => {
+      viewport?.removeEventListener("resize", resize)
+      viewport?.removeEventListener("scroll", resize)
       el.close()
       document.body.style.overflow = prev
     }
   }, [])
   return (
     <dialog
-      className={wide ? "wide" : ""}
+      className={(wide ? "wide " : "") + skin}
       aria-label={title}
       ref={ref}
       onCancel={(ev) => {
@@ -408,11 +420,24 @@ export function ResourceEditor({ p, e, close, save, extra = false }) {
     </Modal>
   )
 }
-export function SettingsPanel({ open, e, close, change, download, load, print }) {
+export function SettingsPanel({
+  tools,
+  display,
+  layout,
+  backups,
+  vault,
+  e,
+  close,
+  change,
+  download,
+  load,
+  print,
+}) {
   const [ready, setReady] = useState(null)
   useEffect(() => {
     offline.then(setReady)
   }, [])
+  const [tab, go] = useState(0)
   const [choice, set] = useState(e),
     [error, err] = useState("")
   const upload = async (ev) => {
@@ -427,98 +452,116 @@ export function SettingsPanel({ open, e, close, change, download, load, print })
     }
   }
   return (
-    <Modal title="Настройки" close={close}>
-      <div className="wrap-buttons tools-nav">
-        <button className="btn ghost" onClick={() => open("look")}>
-          Оформление и игра
-        </button>
-        <button className="btn ghost" onClick={() => open("kit")}>
-          Инструменты
-        </button>
-        <button className="btn ghost" onClick={() => open("party")}>
-          Группа и чат
-        </button>
-        <button className="btn ghost" onClick={() => open("cloud")}>
-          Личная копия
-        </button>
-        <button className="btn ghost" onClick={() => open("kit", "Снимки")}>
-          Снимки
-        </button>
-      </div>
-      <h3>Редакция игры</h3>
-      <div className="choice-list">
-        {order.map((k) => (
-          <button type="button" key={k} aria-pressed={choice === k} onClick={() => set(k)}>
-            <span className="radio" />
-            <span>
-              <b>{k === "ow" ? "Warhammer · The Old World" : "WFRP · " + eds[k][0]}</b>
-              <small>{eds[k][2]}</small>
-            </span>
+    <Modal title="Настройки" close={close} wide skin="settings-box">
+      <div className="prefs-tabs" role="tablist">
+        {[
+          ["Игра", Gamepad2],
+          ["Экран", Monitor],
+          ["Лист", PanelsTopLeft],
+          ["Данные", Database],
+          ["Сервис", Wrench],
+        ].map(([label, I], i) => (
+          <button key={label} role="tab" aria-selected={tab === i} onClick={() => go(i)}>
+            <I size={19} />
+            {label}
           </button>
         ))}
       </div>
-      <p className="hint">
-        Редакция меняется для текущего героя. У каждой свои характеристики, снаряжение и заметки. При возврате
-        все записи восстановятся.
-      </p>
-      <button type="button" className="primary btn full" onClick={() => change(choice)}>
-        Применить
-      </button>
-      <hr />
-      {installedSite && (
-        <>
-          <h3>Работа без интернета</h3>
-          <p className="hint" role="status">
-            {ready === null
-              ? "Сохраняем приложение на устройстве…"
-              : ready
-                ? "Готово к работе без сети"
-                : "Не удалось включить офлайн-режим. Проверьте подключение и перезагрузите страницу."}
-          </p>
-          {!navigator.standalone && !matchMedia("(display-mode: standalone)").matches && (
+      <div className="prefs-page" role="tabpanel" key={tab}>
+        {tab === 1 ? (
+          display
+        ) : tab === 2 ? (
+          layout
+        ) : tab === 4 ? (
+          tools
+        ) : tab === 0 ? (
+          <>
+            <h3>Редакция игры</h3>
+            <div className="choice-list">
+              {order.map((k) => (
+                <button type="button" key={k} aria-pressed={choice === k} onClick={() => set(k)}>
+                  <span className="radio" />
+                  <span>
+                    <b>{k === "ow" ? "Warhammer · The Old World" : "WFRP · " + eds[k][0]}</b>
+                    <small>{eds[k][2]}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
             <p className="hint">
-              На iPhone откройте страницу в Safari и нажмите «Поделиться» → «На экран Домой» → «Добавить».
-              Откройте приложение с новой иконки при включённом интернете и дождитесь готовности к работе без
-              сети.
+              Редакция меняется для текущего героя. У каждой свои характеристики, снаряжение и заметки. При
+              возврате все записи восстановятся.
             </p>
-          )}
-          <hr />
-        </>
-      )}
-      <h3>Данные персонажа</h3>
-      <small>Старый Свет · 1.1.0</small>
-      <p className="hint">
-        Листы сохраняются на устройстве. Для переноса сохраните файл со всеми редакциями героя. При импорте
-        появится новая копия.
-      </p>
-      <div className="form-grid">
-        <button className="btn ghost" onClick={download}>
-          <ScrollText size={17} />
-          Экспорт JSON
-        </button>
-        <label className="btn ghost upload">
-          <Upload size={17} />
-          Импорт JSON
-          <input type="file" accept=".json,application/json" onChange={upload} />
-        </label>
-        {error && (
-          <div className="span" role="alert">
-            {error}
-          </div>
-        )}
-        <button type="button" className="btn ghost span" onClick={print}>
-          Печать листа или сохранение в PDF
-        </button>
-        {!window.Sheet && location.protocol !== "file:" && (
-          <a className="btn ghost span" href="./WFRP.html" download="WFRP.html">
-            Скачать приложение для игры без интернета
-          </a>
+            <button type="button" className="primary btn full" onClick={() => change(choice)}>
+              Применить
+            </button>
+            <hr />
+            {installedSite && (
+              <>
+                <h3>Работа без интернета</h3>
+                <p className="hint" role="status">
+                  {ready === null
+                    ? "Сохраняем приложение на устройстве…"
+                    : ready
+                      ? "Готово к работе без сети"
+                      : "Не удалось включить офлайн-режим. Проверьте подключение и перезагрузите страницу."}
+                </p>
+                {!navigator.standalone && !matchMedia("(display-mode: standalone)").matches && (
+                  <p className="hint">
+                    На iPhone откройте страницу в Safari и нажмите «Поделиться» → «На экран Домой» →
+                    «Добавить». Откройте приложение с новой иконки при включённом интернете и дождитесь
+                    готовности к работе без сети.
+                  </p>
+                )}
+                <hr />
+              </>
+            )}
+            <small>Старый Свет · 1.2.0</small>
+          </>
+        ) : (
+          <>
+            <h3>Данные персонажа</h3>
+
+            <p className="hint">
+              Листы сохраняются на устройстве. Для переноса сохраните файл со всеми редакциями героя. При
+              импорте появится новая копия.
+            </p>
+            <div className="form-grid">
+              <button className="btn ghost" onClick={download}>
+                <ScrollText size={17} />
+                Экспорт JSON
+              </button>
+              <label className="btn ghost upload">
+                <Upload size={17} />
+                Импорт JSON
+                <input type="file" accept=".json,application/json" onChange={upload} />
+              </label>
+              {error && (
+                <div className="span" role="alert">
+                  {error}
+                </div>
+              )}
+              <button type="button" className="btn ghost span" onClick={print}>
+                Печать листа или сохранение в PDF
+              </button>
+              {!window.Sheet && location.protocol !== "file:" && (
+                <a className="btn ghost span" href="./WFRP.html" download="WFRP.html">
+                  Скачать приложение для игры без интернета
+                </a>
+              )}
+            </div>
+            <p className="hint">
+              Неофициальный лист персонажа. Для спорных проверок и специальных правил сверяйтесь с книгой
+              вашей редакции.
+            </p>
+            <hr />
+            <h3>Личная копия в Firebase</h3>
+            {vault}
+            <hr />
+            {backups}
+          </>
         )}
       </div>
-      <p className="hint">
-        Неофициальный лист персонажа. Для спорных проверок и специальных правил сверяйтесь с книгой вашей
-        редакции.
-      </p>
     </Modal>
   )
 }
