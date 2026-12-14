@@ -1,0 +1,24 @@
+// Вставьте этот блок ВНУТРИ match /databases/{database}/documents.
+// Существующие правила DNDbyJR оставьте на месте.
+match /wfrp_v1/{secret} {
+  function member() {
+    return request.auth != null && secret.matches('[a-f0-9]{64}');
+  }
+  function validPacket() {
+    return request.resource.data.keys().hasOnly(['cipher','iv','time','author'])
+      && request.resource.data.cipher is bytes
+      && request.resource.data.cipher.size() < 980000
+      && request.resource.data.iv is bytes
+      && request.resource.data.iv.size() == 12
+      && request.resource.data.author == request.auth.uid
+      && request.resource.data.time == request.time;
+  }
+  allow get: if member();
+  allow create, update: if member() && validPacket();
+  match /events/{event} {
+    allow get: if member();
+    allow list: if member() && request.query.limit <= 80;
+    allow create: if member() && validPacket();
+    allow delete: if member() && resource.data.author == request.auth.uid;
+  }
+}
