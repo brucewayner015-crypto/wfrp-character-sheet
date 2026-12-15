@@ -1,3 +1,4 @@
+import { core } from "./rules4"
 import { Gamepad2, Monitor, PanelsTopLeft, Database, Wrench } from "lucide-react"
 import { installedSite, offline } from "./offline"
 import React, { useEffect, useRef, useState } from "react"
@@ -281,7 +282,34 @@ export function Identity({ hero, close, save, create }) {
               <option key={s}>{s}</option>
             ))}
           </datalist>
-          <Field label="Карьера" placeholder="Укажите профессию" {...bind("career")} />
+          <Field
+            label="Карьера"
+            placeholder="Укажите профессию"
+            list={form.ed === "4" ? "careers4" : undefined}
+            value={form.career}
+            onChange={(career) =>
+              set((prev) => {
+                const job = form.ed === "4" && core.careers.find((v) => v.name === career)
+                return job
+                  ? {
+                      ...prev,
+                      career,
+                      group: job.group,
+                      status: (job.levels[prev.level - 1] || job.levels[0]).status,
+                    }
+                  : { ...prev, career }
+              })
+            }
+          />
+          {form.ed === "4" && (
+            <datalist id="careers4">
+              {core.careers.map((t) => (
+                <option key={t.name} value={t.name}>
+                  {t.group}
+                </option>
+              ))}
+            </datalist>
+          )}
           <Field
             label={form.ed === "ow" ? "Происхождение" : "Класс"}
             {...bind(form.ed === "ow" ? "origin" : "group")}

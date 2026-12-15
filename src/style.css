@@ -2864,3 +2864,217 @@ dialog {
     font-size: 5.5px;
   }
 }
+
+/* WFRP 4 · библиотека и развитие */
+.line4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.line4 .btn,
+.line4 .under {
+  flex-shrink: 0;
+}
+.line4 span,
+.line4 label {
+  min-width: 0;
+}
+.line4 small,
+.more4,
+.title4 small,
+.career4 p,
+.career-info p,
+.sum4 {
+  color: var(--sub);
+  line-height: 1.55;
+  font-size: calc(14px * var(--size));
+}
+.career4,
+.career-info,
+.more4,
+.combat4 details,
+.growth4 details {
+  background: #0002;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 15px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.career4 .line4 {
+  padding-top: 0;
+}
+.career4 p {
+  margin: 8px 0;
+}
+.career4 b,
+.career4 strong,
+.career-info summary,
+.growth4 summary,
+.combat4 summary,
+.sum4 b {
+  color: var(--accent);
+  cursor: default;
+}
+.career4 p b {
+  display: block;
+  color: var(--text);
+  font-weight: 500;
+}
+:is(.growth4, .combat4, .career-info) summary {
+  cursor: pointer;
+}
+.stages4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin: 6px 0 15px;
+}
+.stages4 button {
+  background: #ffffff06;
+  border: 1px solid var(--line);
+  color: var(--sub);
+  height: 40px;
+  border-radius: var(--r);
+}
+.stages4 button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #c2974926;
+  color: var(--accent);
+}
+:is(.builder4, .growth4, .combat4) .form-grid,
+:is(.builder4, .growth4, .combat4) .field {
+  margin-bottom: 10px;
+}
+:is(.builder4, .growth4, .combat4) .form-grid .field {
+  margin-bottom: 0;
+}
+:is(.builder4, .growth4, .combat4) h3 {
+  margin-top: 16px;
+}
+.builder4 .line4 select,
+.alloc4 input {
+  width: 80px;
+  flex-shrink: 0;
+  text-align: center;
+}
+.builder4 .line4,
+.bookrow4 {
+  border-bottom: 1px solid #e6bb7c1d;
+}
+.builder4 .line4 select,
+.alloc4 input,
+.catalog4 input {
+  font-size: 16px;
+}
+.builder4 .under svg {
+  width: 20px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.sum4 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 14px 0;
+}
+.sum4 span {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.bookrow4 .line4 {
+  padding: 12px 0;
+}
+.title4 {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  min-width: 0;
+}
+.title4 small {
+  display: block;
+  font-size: calc(12px * var(--size));
+  margin-top: 4px;
+}
+.title4[aria-expanded="true"] {
+  color: var(--accent);
+}
+.more4 {
+  margin-top: 0;
+}
+.more4 p {
+  font-size: inherit;
+  margin: 0 0 10px;
+}
+.catalog4[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: min(800px, 92dvh);
+}
+.catalog4 .dialog-head {
+  flex: none;
+}
+.catalog4 .dialog-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-top: 0;
+  scrollbar-width: thin;
+}
+.filters4 {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--tile);
+  padding: 12px 0 3px;
+  border-bottom: 1px solid var(--line);
+}
+.filters4 .line4 {
+  padding-bottom: 4px;
+}
+.catalog4 .btn {
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.growth4 .hint,
+.combat4 .hint {
+  line-height: 1.55;
+}
+.combat4 .roll-result .btn {
+  margin-top: 10px;
+}
+@media (max-width: 620px) {
+  .catalog4 .line4 {
+    gap: 7px;
+  }
+  .catalog4 .btn {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .catalog4 .star {
+    padding: 0;
+    width: 24px;
+  }
+  .sum4 {
+    font-size: 13px;
+  }
+  .builder4 .form-grid,
+  .growth4 .form-grid,
+  .combat4 .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .line4 .step {
+    flex-shrink: 0;
+  }
+  .career-info,
+  .career4,
+  .more4 {
+    padding: 12px;
+  }
+}

@@ -1,3 +1,6 @@
+import { CombatPanel } from "./battle4"
+import { Dress, Upgrade, castData } from "./catalog4"
+import { track } from "./rules4"
 import { Session, Equipped } from "./forge"
 import React, { useState } from "react"
 import { Plus, Check, Search, ShieldCheck } from "lucide-react"
@@ -107,6 +110,18 @@ export function Overview(ctx) {
       </Panel>
       <Movement {...ctx} />
       <Conditions {...ctx} />
+      {e === "4" && (
+        <Panel title="Карьера и улучшения" cls="span">
+          <div className="line4">
+            <span>
+              {track(p)?.level.name || p.career || "Выберите карьеру"} · {p.xp} ОП
+            </span>
+            <button className="btn ghost" onClick={() => open("kit", "Развитие")}>
+              Развитие
+            </button>
+          </div>
+        </Panel>
+      )}
       {e === "5" && <Tracker {...ctx} />}
     </div>
   )
@@ -258,6 +273,11 @@ export function Skills({ e, p, open }) {
   const ow = e === "ow"
   return (
     <Panel title="Навыки" tools={addBtn(() => open("item", { kind: "skills" }))}>
+      {e === "4" && (
+        <button className="btn ghost full tools-nav" onClick={() => open("library", "skills")}>
+          Справочник навыков
+        </button>
+      )}
       <div className="skill-top">
         <label className="search">
           <Search size={17} />
@@ -370,7 +390,7 @@ export function ItemForm({ e, p, patch, close, info }) {
           }}
         >
           <div className="form-grid">
-            <Field label="Название" full required {...bind("name")} />
+            <Field label="Название" full required readOnly={!!record?.worn} {...bind("name")} />
             {!skill && <Field label="Группа" full {...bind("group")} />}
             {skill ? (
               <>
@@ -399,15 +419,19 @@ export function ItemForm({ e, p, patch, close, info }) {
               </>
             ) : (
               <>
-                <Field label={meta[2]} full {...bind("value")} />
+                <Field label={meta[2]} readOnly={!!record?.worn} full {...bind("value")} />
                 <Field label={meta[3]} multi full {...bind("note")} />
+                {record?.worn && <small>Снимите броню перед удалением или переименованием.</small>}
+                {e === "4" && ["weapons", "gear"].includes(kind) && (
+                  <Upgrade v={v} kind={kind} onChange={bind("qualities").onChange} />
+                )}
               </>
             )}
           </div>
           <Actions
             close={close}
             disabled={!v.name.trim()}
-            remove={record ? () => warn(true) : null}
+            remove={record && !record.worn ? () => warn(true) : null}
             submit={record ? "Сохранить" : "Добавить"}
           />
         </form>
@@ -427,13 +451,15 @@ export function Items({ kind, p, open, patch, e, o }) {
     )
   return (
     <Panel title={meta[0]} tools={addBtn(() => open("item", { kind }))}>
-      {kind !== "weapons" && (
+      {(kind !== "weapons" || e === "4") && (
         <button className="btn ghost full tools-nav" onClick={() => open("library", kind)}>
-          {kind === "spells"
-            ? "Открыть книгу магии"
-            : kind === "gear"
-              ? "Каталог вещей"
-              : "Справочник талантов"}
+          {kind === "weapons"
+            ? "Каталог оружия"
+            : kind === "spells"
+              ? "Открыть книгу магии"
+              : kind === "gear"
+                ? "Каталог вещей"
+                : "Справочник талантов"}
         </button>
       )}
       {o.groups && p[kind].length > 0 && (
@@ -452,12 +478,20 @@ export function Items({ kind, p, open, patch, e, o }) {
           <div>
             <b>{r.name}</b>
             {r.note && <small>{r.note}</small>}
+            {r.qualities?.length > 0 && <small>{r.qualities.join(" · ")}</small>}
+            {e === "4" && kind === "gear" && <Dress p={p} patch={patch} item={r} />}
+            {kind === "weapons" && e === "4" && (
+              <button className="under" onClick={() => open("attack", { weapon: r.id })}>
+                Атака
+              </button>
+            )}
+            {kind === "spells" && r.learned && <small>Изучено</small>}
             {kind === "spells" && (
               <div className="wrap-buttons">
                 <button
                   className="under"
                   onClick={() =>
-                    patch({ spells: list.map((x) => (x === r ? { ...x, ready: !x.ready } : x)) })
+                    patch({ spells: p.spells.map((x) => (x === r ? { ...x, ready: !x.ready } : x)) })
                   }
                 >
                   {r.ready ? "★ Подготовлено" : "Подготовить"}
@@ -465,6 +499,7 @@ export function Items({ kind, p, open, patch, e, o }) {
                 <button
                   className="under"
                   onClick={() => {
+                    if (e === "4") return open("dice", castData(p, r))
                     const val = stat(
                       p,
                       e === "ow" ? "Re" : r.group === "Молитвы" ? "Fel" : e === "3" ? "Int" : "WP",
@@ -543,6 +578,7 @@ export function Battle(ctx) {
   const { p, patch, e } = ctx
   return (
     <div className="columns">
+      {e === "4" && <CombatPanel {...ctx} />}
       <Session {...ctx} />
       <Items kind="weapons" {...ctx} />
       <Conditions {...ctx} />

@@ -1,3 +1,4 @@
+import { test4 } from "./rules4"
 import React, { useState } from "react"
 import { Die, Field, Modal, Step } from "./ui"
 import { eds } from "./data"
@@ -12,6 +13,7 @@ const random = (sides) => {
 export function Dice({ e, close, check, history, log }) {
   const [difficulty, level] = useState(0)
   const context = check || {}
+  const [channel, setChannel] = useState(0)
   const [kind, pick] = useState(
     context.free
       ? "free"
@@ -67,9 +69,26 @@ export function Dice({ e, close, check, history, log }) {
       if (["4", "5"].includes(e)) {
         let sl = Math.floor(target / 10) - Math.floor(v / 10)
         if ((success && sl < 0) || (!success && sl > 0)) sl = 0
+        if (e === "4") sl = test4(v, target).sl
         result.note += " · Уровень успеха " + (sl > 0 ? "+" : "") + sl
+        if (context.cast) {
+          const { prayer, cv, sin } = context.cast
+          if (prayer && (v % 10 <= sin || (!success && v % 11 === 0)))
+            result.note += " · Проверьте божественный гнев"
+          const cast = success && (prayer || sl + Number(channel) >= cv)
+          result.ok = cast
+          result.note +=
+            " · " +
+            (prayer
+              ? cast
+                ? "Молитва услышана"
+                : "Нет ответа"
+              : (cast ? "Сотворено" : "Не сотворено") + " · Нужно " + cv + " УУ")
+          if ((v === 100 || v % 11 === 0) && !prayer)
+            result.note += success ? " · Критическое сотворение" : " · Магическая отдача"
+        }
       }
-      result.ok = success
+      result.ok ??= success
     } else {
       const pool = kind === "pool"
       const arr = Array.from({ length: pool ? count : amount }, () => random(pool ? 10 : Number(sides)))
@@ -128,6 +147,26 @@ export function Dice({ e, close, check, history, log }) {
               <Field label="Количество" number max={50} min={1} value={amount} onChange={setAmount} />
               <Field label="Модификатор суммы" number min={-999} max={999} value={mod} onChange={setMod} />
             </div>
+          </>
+        )}
+        {kind === "test" && context.cast && (
+          <>
+            <p className="hint">
+              {context.cast.skill} ·{" "}
+              {context.cast.trained ? "Обучен" : "Нет шагов навыка. Согласуйте с ведущим."}{" "}
+              {context.cast.effect}
+            </p>
+            {!context.cast.prayer && (
+              <Field
+                label={"Накоплено УУ · нужно " + context.cast.cv}
+                number
+                value={channel}
+                onChange={(v) => {
+                  setChannel(v)
+                  setOut(null)
+                }}
+              />
+            )}
           </>
         )}
         {kind === "test" && (

@@ -60,8 +60,12 @@ export function Session({ p, e, patch, o, open }) {
               patch({
                 res: {
                   ...p.res,
-                  ...("Удача" in p.res ? { Удача: p.res["Судьба"] ?? 3 } : {}),
-                  ...("Решимость" in p.res ? { Решимость: p.res["Стойкость"] } : {}),
+                  ...("Удача" in p.res
+                    ? { Удача: (p.res["Судьба"] ?? 3) + (e === "4" ? countTalent(p, "Фортуна") : 0) }
+                    : {}),
+                  ...("Решимость" in p.res
+                    ? { Решимость: p.res["Стойкость"] + (e === "4" ? countTalent(p, "Твёрдость духа") : 0) }
+                    : {}),
                   ...("Стресс" in p.res ? { Стресс: 0, Усталость: 0 } : {}),
                 },
                 effects: effects.map((f) => (f.kind === "counter" ? { ...f, value: f.cap } : f)),
@@ -161,12 +165,20 @@ export function Equipped({ p, patch }) {
             number
             onChange={(v) => change(x, { weight: num(v) })}
           />
-          <Step label={x.name} value={num(x.value)} onChange={(v) => change(x, { value: String(v) })} />
+          <Step
+            label={x.name}
+            value={num(x.value)}
+            min={x.worn ? 1 : 0}
+            onChange={(v) => change(x, { value: String(v) })}
+          />
         </div>
       ))}
     </Panel>
   )
 }
+import { Builder4 } from "./career4"
+import { Catalog4 } from "./catalog4"
+import { countTalent } from "./rules4"
 import React, { useState } from "react"
 import { attrs, stat, keys, uid, character, num, eds, itemTypes } from "./data"
 import { Field, Modal, Panel, Step, Portrait, editionChoices, Die } from "./ui"
@@ -213,6 +225,19 @@ export function Builder({ e: initial, close, add }) {
     [talent, a] = useState(""),
     [spell, l] = useState(""),
     [xp, x] = useState(0)
+  if (e === "4")
+    return (
+      <Builder4
+        add={add}
+        close={close}
+        change={(v) => {
+          ed(v)
+          go(0)
+          s(null)
+        }}
+        roll={(race) => roll("4", race)}
+      />
+    )
   const h = character(e),
     p = h.pages[e],
     tmpl = jobs[job],
@@ -419,7 +444,10 @@ export function Builder({ e: initial, close, add }) {
     </Modal>
   )
 }
-export function Library({ p, patch, close, kind }) {
+export function Library(props) {
+  return props.e === "4" ? <Catalog4 {...props} /> : <BasicLibrary {...props} />
+}
+function BasicLibrary({ p, patch, close, kind }) {
   const [q, set] = useState(""),
     [group, g] = useState(""),
     [fav, star] = useState(false)

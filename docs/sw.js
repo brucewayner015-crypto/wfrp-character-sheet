@@ -1,5 +1,5 @@
 const prefix = "old-world-" + self.registration.scope + "-"
-const version = prefix + "c267ce7b2bbeb35d"
+const version = prefix + "962fdfb1a63a33af"
 const files = [
   "index.html",
   "manifest.webmanifest",

@@ -1,3 +1,4 @@
+import { Growth4 } from "./growth4"
 import React, { useEffect, useState } from "react"
 import { Modal, Field, Step, Panel } from "./ui"
 import { attrs, keys, uid, num, stat, readCharacter } from "./data"
@@ -595,7 +596,11 @@ export function Kit(ctx) {
           ))}
         </div>
       ) : tab === "Развитие" ? (
-        <Growth {...ctx} />
+        e === "4" ? (
+          <Growth4 {...ctx} />
+        ) : (
+          <Growth {...ctx} />
+        )
       ) : tab === "Калькулятор" ? (
         <Wallet {...ctx} />
       ) : tab === "Карта" ? (

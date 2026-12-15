@@ -13,8 +13,8 @@ export const attrs = {
   S: ["Сила", 2, 35],
   T: ["Выносливость", 3, 41],
   I: ["Инициатива", 4, 36],
-  Ag: ["Ловкость", 5, 33],
-  Dex: ["Проворство", 6, 31],
+  Ag: ["Проворство", 5, 33],
+  Dex: ["Ловкость", 6, 31],
   Int: ["Интеллект", 7, 37],
   WP: ["Сила воли", 8, 44],
   Fel: ["Обаяние", 9, 29],
@@ -291,6 +291,10 @@ export function readCharacter(str) {
       check(Array.isArray(p[k]) && p[k].length < 2000)
       for (const a of p[k]) {
         check(string(a.name) && string(a.id) && (a.group === undefined || string(a.group)))
+        if (a.qualities !== undefined)
+          check(Array.isArray(a.qualities) && a.qualities.every((s) => string(s, 100)))
+        if (a.worn !== undefined) check(typeof a.worn === "boolean")
+        if (a.learned !== undefined) check(typeof a.learned === "boolean")
         if (k === "skills")
           check(
             keys(e).includes(a.key) &&

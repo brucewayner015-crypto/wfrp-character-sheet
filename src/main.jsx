@@ -1,3 +1,5 @@
+import { Table4 } from "./table4"
+import { Attack } from "./battle4"
 import { Builder, Library } from "./forge"
 import { Kit, Look, Backups, defaults, useLook, snapshot, file, tone } from "./tools"
 import { Community } from "./cloud"
@@ -225,6 +227,11 @@ function App() {
   }
   const ctx = { e, p, patch, open, close, hero, add, toast, hk, o, map, setMap, history: history[hk] || [] },
     m = modal?.kind
+  const log = (result) => {
+    if (o.sound) tone(o)
+    if (o.vibrate) navigator.vibrate?.(40)
+    record((prev) => ({ ...prev, [hk]: [result, ...(prev[hk] || [])].slice(0, 40) }))
+  }
   return (
     <>
       <div className="app">
@@ -394,7 +401,14 @@ function App() {
           ) : tab === 5 ? (
             <div className="columns">
               <Items kind="spells" {...ctx} />
-              <Note name="Магическая традиция" {...ctx} />
+              <div>
+                <Note name="Магическая традиция" {...ctx} />
+                {e === "4" && (
+                  <button className="btn ghost full blockspace" onClick={() => open("table", 5)}>
+                    Отдача и божественный гнев
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <Notes {...ctx} />
@@ -411,7 +425,7 @@ function App() {
               Скачать приложение
             </a>
           )}
-          <span>{eds[e][1]} · 1.2.0</span>
+          <span>{eds[e][1]} · 1.3.0</span>
         </footer>
       </div>
       {notice && (
@@ -553,6 +567,8 @@ function App() {
           }}
         />
       )}
+      {m === "table" && e === "4" && <Table4 {...ctx} log={log} initial={modal.data} />}
+      {m === "attack" && e === "4" && <Attack {...ctx} log={log} initial={modal.data} />}
       {m === "dice" && (
         <Dice
           e={e}
@@ -568,11 +584,7 @@ function App() {
             }
           }
           history={history[hk] || []}
-          log={(result) => {
-            if (o.sound) tone(o)
-            if (o.vibrate) navigator.vibrate?.(40)
-            record({ ...history, [hk]: [result, ...(history[hk] || [])].slice(0, 40) })
-          }}
+          log={log}
         />
       )}
       {m === "item" && <ItemForm {...ctx} info={modal.data} />}
