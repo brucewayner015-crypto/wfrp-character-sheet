@@ -72,33 +72,35 @@ export function Overview(ctx) {
         tools={<IconBtn title="Изменить ресурсы" onClick={() => open("resources")} />}
       >
         <div className="res-list">
-          <div className="health">
-            <div className="resource-row">
-              <Gold id={10} />
-              <span>{wounds}</span>
-              <Step
-                label={wounds}
-                value={p.hp}
-                max={dmg ? 9999 : p.max}
-                display={
-                  <button className="hp-text" onClick={() => open("resources")}>
-                    {p.hp} <small>/ {p.max}</small>
-                  </button>
-                }
-                onChange={(hp) => patch({ hp })}
-              />
+          {!ctx.phone && (
+            <div className="health">
+              <div className="resource-row">
+                <Gold id={10} />
+                <span>{wounds}</span>
+                <Step
+                  label={wounds}
+                  value={p.hp}
+                  max={dmg ? 9999 : p.max}
+                  display={
+                    <button className="hp-text" onClick={() => open("resources")}>
+                      {p.hp} <small>/ {p.max}</small>
+                    </button>
+                  }
+                  onChange={(hp) => patch({ hp })}
+                />
+              </div>
+              <div
+                role="meter"
+                aria-label="Раны"
+                aria-valuenow={p.hp}
+                aria-valuemax={Math.max(p.hp, p.max)}
+                className="hp-bar"
+              >
+                <div style={{ width: Math.min(100, (p.hp / (p.max || 1)) * 100) + "%" }} />
+                <i style={{ "--ticks": Math.min(40, p.max || 1) }} />
+              </div>
             </div>
-            <div
-              role="meter"
-              aria-label="Раны"
-              aria-valuenow={p.hp}
-              aria-valuemax={Math.max(p.hp, p.max)}
-              className="hp-bar"
-            >
-              <div style={{ width: Math.min(100, (p.hp / (p.max || 1)) * 100) + "%" }} />
-              <i style={{ "--ticks": Math.min(40, p.max || 1) }} />
-            </div>
-          </div>
+          )}
           {rows.map(([k, g]) => (
             <div key={k} className="resource-row">
               <Gold id={g} size={31} />
@@ -110,7 +112,7 @@ export function Overview(ctx) {
       </Panel>
       <Movement {...ctx} />
       <Conditions {...ctx} />
-      {e === "4" && (
+      {e === "4" && !ctx.phone && (
         <Panel title="Карьера и улучшения" cls="span">
           <div className="line4">
             <span>
@@ -267,8 +269,21 @@ export function ConditionForm({ p, patch, close }) {
     </Modal>
   )
 }
-export function Skills({ e, p, open }) {
-  const [q, set] = useState("")
+// Сохраняем поиск только до закрытия приложения, отдельно для каждого листа.
+function useFilter({ phone, filters, hk }, field) {
+  const key = hk + ":" + field
+  const [value, set] = useState(() => (phone ? filters.current.get(key) || "" : ""))
+  return [
+    value,
+    (next) => {
+      set(next)
+      if (phone) filters.current.set(key, next)
+    },
+  ]
+}
+export function Skills(ctx) {
+  const { e, p, open } = ctx
+  const [q, set] = useFilter(ctx, "skills")
   const skills = p.skills.filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase()))
   const ow = e === "ow"
   return (
@@ -439,11 +454,13 @@ export function ItemForm({ e, p, patch, close, info }) {
     </Modal>
   )
 }
-export function Items({ kind, p, open, patch, e, o }) {
-  const [q, setQ] = useState(""),
-    [group, groupSet] = useState("")
+export function Items(ctx) {
+  const { kind, p, open, patch, e, o } = ctx
+  const [q, setQ] = useFilter(ctx, kind),
+    [savedGroup, groupSet] = useFilter(ctx, kind + "-group")
   const meta = itemTypes[kind],
     groups = [...new Set(p[kind].map((v) => v.group).filter(Boolean))],
+    group = groups.includes(savedGroup) ? savedGroup : "",
     list = p[kind].filter(
       (v) =>
         !o.groups ||
@@ -520,7 +537,18 @@ export function Items({ kind, p, open, patch, e, o }) {
           <IconBtn title={"Изменить «" + r.name + "»"} onClick={() => open("item", { kind, record: r })} />
         </div>
       ))}
-      {!list.length && (
+      {!list.length && p[kind].length > 0 && (
+        <button
+          className="empty"
+          onClick={() => {
+            setQ("")
+            groupSet("")
+          }}
+        >
+          Совпадений нет · Сбросить поиск
+        </button>
+      )}
+      {!p[kind].length && (
         <button type="button" className="empty" onClick={() => open("item", { kind })}>
           <Plus />{" "}
           {
@@ -543,6 +571,7 @@ export function Gear(ctx) {
       <Items kind="gear" {...ctx} />
       <Panel
         title="Кошелёк"
+        cls="coins"
         tools={
           <button className="add-link" onClick={() => ctx.open("kit", "Калькулятор")}>
             Расчёт
@@ -579,8 +608,9 @@ export function Battle(ctx) {
   return (
     <div className="columns">
       {e === "4" && <CombatPanel {...ctx} />}
-      <Session {...ctx} />
+      {!ctx.phone && <Session {...ctx} />}
       <Items kind="weapons" {...ctx} />
+      {ctx.phone && <Session {...ctx} />}
       <Conditions {...ctx} />
       {["1", "2", "4", "5"].includes(e) && (
         <Panel title="Броня">
@@ -603,7 +633,7 @@ export function Battle(ctx) {
     </div>
   )
 }
-export function Note({ p, patch, name, o }) {
+export function Note({ p, patch, name, o, onEdit }) {
   const ref = React.useRef(null),
     [preview, display] = useState(false)
   const format = (marker) => {
@@ -663,6 +693,7 @@ export function Note({ p, patch, name, o }) {
         <textarea
           ref={ref}
           aria-label={name}
+          onFocus={() => onEdit?.(name)}
           value={p.notes[name] || ""}
           maxLength={20000}
           onChange={(ev) => patch({ notes: { ...p.notes, [name]: ev.target.value } })}
@@ -673,21 +704,53 @@ export function Note({ p, patch, name, o }) {
   )
 }
 export function Notes(ctx) {
+  const [q, find] = useFilter(ctx, "notes")
+  const names = [
+    ...new Set(["Дневник", "Биография", "Развитие", ...extraNotes[ctx.e], ...Object.keys(ctx.p.notes)]),
+  ]
+  const [editing, setEditing] = useState(null)
+  const visible = names.filter(
+    (n) =>
+      !ctx.phone ||
+      n === editing ||
+      [n, ctx.p.notes[n]].join(" ").toLowerCase().includes(q.trim().toLowerCase()),
+  )
   return (
     <div className="notes-grid">
+      {ctx.phone && (
+        <label className="search span">
+          <Search size={17} />
+          <input
+            type="search"
+            placeholder="Найти в заметках"
+            aria-label="Поиск в заметках"
+            value={q}
+            onChange={(ev) => {
+              setEditing(null)
+              find(ev.target.value)
+            }}
+          />
+        </label>
+      )}
       <button
         className="btn ghost span"
         onClick={() => {
           const k = prompt("Название раздела")?.trim().slice(0, 60)
-          if (k && !(k in ctx.p.notes)) ctx.patch({ notes: { ...ctx.p.notes, [k]: "" } })
+          if (k && !(k in ctx.p.notes)) {
+            find(ctx.phone ? k : "")
+            ctx.patch({ notes: { ...ctx.p.notes, [k]: "" } })
+          }
         }}
       >
         + Новый раздел
       </button>
-      {[
-        ...new Set(["Дневник", "Биография", "Развитие", ...extraNotes[ctx.e], ...Object.keys(ctx.p.notes)]),
-      ].map((n) => (
-        <Note name={n} key={n} {...ctx} />
+      {!visible.length && (
+        <button className="empty span" onClick={() => find("")}>
+          Совпадений нет · Сбросить поиск
+        </button>
+      )}
+      {visible.map((n) => (
+        <Note name={n} key={n} {...ctx} onEdit={setEditing} />
       ))}
     </div>
   )

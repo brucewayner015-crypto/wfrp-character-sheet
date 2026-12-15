@@ -10,7 +10,8 @@ const colors = {
   wine: ["#ecafab", "#2c1923", "#ffddd4", "#932344"],
 }
 export const defaults = {
-  tabs: [0, 1, 2, 3, 4, 5, 6],
+  tabs: [0, 1, 3, 4, 5, 2, 6],
+  phone: "paper",
   rich: true,
   groups: true,
   theme: "classic",
@@ -73,6 +74,18 @@ export function Look({ o, set, sections, pane }) {
     <>
       {pane === "screen" ? (
         <>
+          <Field
+            label="Вид на телефоне"
+            choices={[
+              ["paper", "Компактный · пергамент"],
+              ["dark", "Компактный · тёмный"],
+              ["classic", "Прежний · с обложкой"],
+            ]}
+            {...field("phone")}
+          />
+          <p className="hint">
+            Компактный вид закрепляет вкладки снизу, а раны и кубики сверху. Цветная тема заменяет пергамент.
+          </p>
           <div className="font-demo">
             <strong>Старый Свет</strong>
             <span>Внимательность · 42</span>

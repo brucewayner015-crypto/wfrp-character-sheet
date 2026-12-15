@@ -1,6 +1,6 @@
 {
   "name": "old-world-sheets",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Русскоязычный лист персонажа WFRP",
   "scripts": {
     "build": "node build.cjs",

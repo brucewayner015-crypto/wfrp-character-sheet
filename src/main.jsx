@@ -1,3 +1,4 @@
+import { PhoneHeader, PhoneProfile, PhoneWounds, labels, usePhone } from "./phone"
 import { Table4 } from "./table4"
 import { Attack } from "./battle4"
 import { Builder, Library } from "./forge"
@@ -113,6 +114,8 @@ function App() {
     }
   })
   const [map, setMap] = useState(null)
+  const phone = usePhone(o)
+  const filters = useRef(new Map())
   useLook(o)
   useEffect(() => {
     try {
@@ -153,11 +156,11 @@ function App() {
     if (window.Sheet)
       window.sheetBack = () => {
         if (modal) setModal(null)
-        else if (tab) show(0)
+        else if (tab) navigate(0)
         else return false
         return true
       }
-  }, [modal, tab])
+  }, [modal, tab, hk, phone])
 
   useEffect(() => {
     try {
@@ -225,8 +228,33 @@ function App() {
     home()
     toast("Открыт лист · " + eds[ed][1])
   }
-  const ctx = { e, p, patch, open, close, hero, add, toast, hk, o, map, setMap, history: history[hk] || [] },
+  const ctx = {
+      phone,
+      filters,
+      e,
+      p,
+      patch,
+      open,
+      close,
+      hero,
+      add,
+      toast,
+      hk,
+      o,
+      map,
+      setMap,
+      history: history[hk] || [],
+    },
     m = modal?.kind
+  const positions = useRef({})
+  const navigate = (i) => {
+    if (phone) {
+      positions.current[hk + ":" + tab] = window.scrollY
+      const next = i === tab ? 0 : positions.current[hk + ":" + i] || 0
+      requestAnimationFrame(() => window.scrollTo({ top: next, behavior: "instant" }))
+    }
+    show(i)
+  }
   const log = (result) => {
     if (o.sound) tone(o)
     if (o.vibrate) navigator.vibrate?.(40)
@@ -234,107 +262,117 @@ function App() {
   }
   return (
     <>
-      <div className="app">
-        <header>
-          <div className="wrap header-inner">
-            <div className="brand">
-              <Gold id={15} size={65} />
-              <div>
-                WARHAMMER<small>FANTASY ROLEPLAY</small>
+      <div
+        className={
+          phone ? "app phone " + (o.phone === "paper" && o.theme === "classic" ? "paper" : "") : "app"
+        }
+      >
+        {phone ? (
+          <PhoneHeader key={hk} {...ctx} />
+        ) : (
+          <header>
+            <div className="wrap header-inner">
+              <div className="brand">
+                <Gold id={15} size={65} />
+                <div>
+                  WARHAMMER<small>FANTASY ROLEPLAY</small>
+                </div>
               </div>
+              <span className="sep" />
+              <button
+                type="button"
+                className="textbtn heroes-btn"
+                onClick={() => open("heroes")}
+                title="Персонажи"
+              >
+                <UsersRound size={20} />
+                <span>Персонажи</span>
+                <ChevronDown size={15} />
+              </button>
+              <div className="push" />
+              <div className="edition textbtn" title="Редакция игры">
+                <BookOpenText size={18} />
+                <span>{eds[e][0]}</span>
+                <b className="compact">{e === "ow" ? "TOW" : e + "e"}</b>
+              </div>
+              <span className="sep right-sep" />
+              <button
+                type="button"
+                className="btn primary throw"
+                onClick={() => open("dice")}
+                aria-label="Бросить кубики"
+              >
+                <Die size={22} />
+                <span>Бросить кубики</span>
+              </button>
+              <IconBtn title="Чат" onClick={() => open("party")}>
+                <MessageCircle size={23} />
+              </IconBtn>
+              <IconBtn title="Настройки" onClick={() => open("settings")}>
+                <Settings size={23} />
+              </IconBtn>
             </div>
-            <span className="sep" />
-            <button
-              type="button"
-              className="textbtn heroes-btn"
-              onClick={() => open("heroes")}
-              title="Персонажи"
-            >
-              <UsersRound size={20} />
-              <span>Персонажи</span>
-              <ChevronDown size={15} />
-            </button>
-            <div className="push" />
-            <div className="edition textbtn" title="Редакция игры">
-              <BookOpenText size={18} />
-              <span>{eds[e][0]}</span>
-              <b className="compact">{e === "ow" ? "TOW" : e + "e"}</b>
-            </div>
-            <span className="sep right-sep" />
-            <button
-              type="button"
-              className="btn primary throw"
-              onClick={() => open("dice")}
-              aria-label="Бросить кубики"
-            >
-              <Die size={22} />
-              <span>Бросить кубики</span>
-            </button>
-            <IconBtn title="Чат" onClick={() => open("party")}>
-              <MessageCircle size={23} />
-            </IconBtn>
-            <IconBtn title="Настройки" onClick={() => open("settings")}>
-              <Settings size={23} />
-            </IconBtn>
-          </div>
-        </header>
+          </header>
+        )}
         {failed && (
           <div className="error">
             Не удалось сохранить данные на устройстве.{" "}
             <button onClick={() => download(hero)}>Скачать копию героя</button>
           </div>
         )}
-        <div className="banner">
-          <div className="landscape art" />
-          <div className="wrap hero">
-            <button className="frame" onClick={() => open("edit")} aria-label="Изменить портрет">
-              <div className="frame-base">
-                <Portrait value={hero.portrait} />
-              </div>
-              <i />
-              <i />
-              <i />
-              <i />
-              <div className="orn">
-                <span />
-              </div>
-            </button>
-            <div className="bio">
-              <div className="name-line">
-                <h1 className={hero.name.length > 22 ? "long" : ""}>{hero.name}</h1>
-                <IconBtn title="Изменить персонажа" onClick={() => open("edit")}>
-                  <Pencil size={18} />
-                </IconBtn>
-              </div>
-              <div className="origin">
-                <span>{hero.species || "Народ не указан"}</span>
-                <i className="rhomb" />
-                <span>{p.career || "Без карьеры"}</span>
-              </div>
-              <div className="bio-stats">
-                <button onClick={() => open("edit")}>
-                  <Crown />
-                  <span>{p.status || "Статус"}</span>
-                </button>
-                <span className="sep" />
-                <button onClick={() => open("edit")}>
-                  <Medal />
-                  <span>{p.level}-я ступень</span>
-                </button>
-                <span className="sep" />
-                <button
-                  onClick={() => open("kit", "Развитие")}
-                  title={"Опыт — доступно " + p.xp + ", потрачено " + p.spent}
-                >
-                  <Sparkles />
-                  <span>
-                    {format(p.xp)} <em>/ {format(p.xp + p.spent)} ОП</em>
-                  </span>
-                </button>
+        {!phone && (
+          <div className="banner">
+            <div className="landscape art" />
+            <div className="wrap hero">
+              <button className="frame" onClick={() => open("edit")} aria-label="Изменить портрет">
+                <div className="frame-base">
+                  <Portrait value={hero.portrait} />
+                </div>
+                <i />
+                <i />
+                <i />
+                <i />
+                <div className="orn">
+                  <span />
+                </div>
+              </button>
+              <div className="bio">
+                <div className="name-line">
+                  <h1 className={hero.name.length > 22 ? "long" : ""}>{hero.name}</h1>
+                  <IconBtn title="Изменить персонажа" onClick={() => open("edit")}>
+                    <Pencil size={18} />
+                  </IconBtn>
+                </div>
+                <div className="origin">
+                  <span>{hero.species || "Народ не указан"}</span>
+                  <i className="rhomb" />
+                  <span>{p.career || "Без карьеры"}</span>
+                </div>
+                <div className="bio-stats">
+                  <button onClick={() => open("edit")}>
+                    <Crown />
+                    <span>{p.status || "Статус"}</span>
+                  </button>
+                  <span className="sep" />
+                  <button onClick={() => open("edit")}>
+                    <Medal />
+                    <span>{p.level}-я ступень</span>
+                  </button>
+                  <span className="sep" />
+                  <button
+                    onClick={() => open("kit", "Развитие")}
+                    title={"Опыт — доступно " + p.xp + ", потрачено " + p.spent}
+                  >
+                    <Sparkles />
+                    <span>
+                      {format(p.xp)} <em>/ {format(p.xp + p.spent)} ОП</em>
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
         <nav>
           <div className="wrap tabs" role="navigation" aria-label="Разделы листа">
             {o.tabs.map((i) => {
@@ -345,9 +383,10 @@ function App() {
                   aria-current={tab === i ? "page" : undefined}
                   className={tab === i ? "current" : ""}
                   key={t}
+                  aria-label={t}
                   onClick={(ev) => {
-                    show(i)
-                    if (innerWidth < 900)
+                    navigate(i)
+                    if (!phone && innerWidth < 900)
                       ev.currentTarget.scrollIntoView({
                         block: "nearest",
                         inline: "center",
@@ -356,7 +395,7 @@ function App() {
                   }}
                 >
                   <Icon size={20} />
-                  {t}
+                  {phone ? labels[i] : t}
                 </button>
               )
             })}
@@ -383,6 +422,7 @@ function App() {
         >
           {tab === 0 ? (
             <>
+              {phone && <PhoneProfile {...ctx} />}
               <Overview {...ctx} />
               {o.merge && (
                 <div className="blockspace">
@@ -425,7 +465,7 @@ function App() {
               Скачать приложение
             </a>
           )}
-          <span>{eds[e][1]} · 1.3.0</span>
+          <span>{eds[e][1]} · 1.4.0</span>
         </footer>
       </div>
       {notice && (
@@ -557,6 +597,7 @@ function App() {
           }}
         />
       )}
+      {m === "wounds" && <PhoneWounds {...ctx} />}
       {(m === "resources" || m === "extra") && (
         <ResourceEditor
           {...ctx}

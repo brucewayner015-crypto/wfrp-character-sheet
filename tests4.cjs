@@ -94,6 +94,83 @@ console.log("Profiles, costs, combat and full JSON import OK")
   const data = () => p.evaluate(() => JSON.parse(localStorage["old-world-sheets.v1"]).heroes.at(-1).pages[4])
   try {
     await p.goto(process.env.APP_URL || "http://127.0.0.1:3000/")
+
+    const tabRow = p.locator(".phone .tabs button")
+    const checkMobile = async () => {
+      await tabRow.first().waitFor()
+      assert.equal(await tabRow.count(), 7)
+      assert.ok(
+        await tabRow.evaluateAll((buttons) =>
+          buttons.every((b) => {
+            const r = b.getBoundingClientRect()
+            return (
+              r.left >= 0 &&
+              r.right <= innerWidth + 0.5 &&
+              r.bottom <= innerHeight &&
+              r.top > innerHeight - 85
+            )
+          }),
+        ),
+      )
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    await checkMobile()
+    await p.getByTitle("Изменить раны").click()
+    await click("5")
+    await click("Урон → 7")
+    await click("Навыки")
+    await click("Раны +1")
+    assert.equal((await data()).hp, 8)
+    await p.getByTitle("Изменить раны").click()
+    await click("Вернуть 7 из 15")
+    assert.equal((await data()).hp, 7)
+    await p.evaluate(() => window.scrollTo(0, 330))
+    await checkMobile()
+    await click("Бой")
+    await p.waitForFunction(() => scrollY === 0)
+    await click("Навыки")
+    await p.waitForFunction(() => scrollY === 330)
+    await click("Навыки")
+    await p.waitForFunction(() => scrollY === 0)
+    await label("Поиск навыка").fill("Лазание")
+    await click("Заметки")
+    await label("Дневник").fill("Встреча у башни")
+    await label("Поиск в заметках").fill("башни")
+    assert.equal(await p.locator("main textarea").count(), 1)
+    await click("Навыки")
+    assert.equal(await label("Поиск навыка").inputValue(), "Лазание")
+    await click("Свернуть показатели")
+    assert.equal(await p.locator(".phone-quick").count(), 0)
+    await click("Показать показатели")
+    for (const name of ["Карта", "Калькулятор", "Чат"]) {
+      await p.getByTitle(name, { exact: true }).click()
+      await p.locator("dialog[open]").waitFor()
+      await close()
+    }
+    await p.locator(".quick-strike").click()
+    await label("Моя атака").waitFor()
+    await close()
+    await click("Обзор")
+    const view = async (mode) => {
+      await click("Настройки")
+      await p.getByRole("tab", { name: "Экран" }).click()
+      await label("Вид на телефоне").selectOption(mode)
+      await close()
+    }
+    await view("classic")
+    await p.reload()
+    await p.locator(".banner").waitFor()
+    assert.equal((await data()).hp, 7)
+    await view("dark")
+    await checkMobile()
+    assert.equal(await p.locator(".paper").count(), 0)
+    await view("paper")
+    await p.locator(".paper").waitFor()
+    await p.setViewportSize({ width: 320, height: 640 })
+    await checkMobile()
+    await p.setViewportSize({ width: 375, height: 812 })
+    console.log("Phone layout, navigation, wounds, search, shortcuts and preferences OK")
+
     await p.getByTitle("Персонажи", { exact: true }).click()
     await click("Конструктор героя")
     await shot("builder")
